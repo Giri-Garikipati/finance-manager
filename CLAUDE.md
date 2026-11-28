@@ -29,6 +29,7 @@ A personal finance app for my Android phone that works completely without intern
   - Charts: a React Native chart library (chosen in the dashboard step).
   - Tests: Jest.
   - Preview: Expo's web version, phone-sized, in the Claude browser panel.
+  - Screens live in `mobile/src/app/` (each file is one screen). Add packages with `npx expo install <name>` so the version matches our Expo SDK (58), and check Expo's docs for SDK 58, not a newer one.
   - No Expo online services (accounts, cloud builds, cloud updates) until the install step, where I choose how updates work.
 - Already built and kept in the repo as finished portfolio pieces (the phone app does not use them):
   - Python back end (`backend/`): FastAPI, SQLAlchemy, Alembic, pytest, SQLite or PostgreSQL through `DATABASE_URL`. Its business rules and tests are the specification for the phone app's JavaScript rules.

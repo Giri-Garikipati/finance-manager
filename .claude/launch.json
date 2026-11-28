@@ -12,6 +12,12 @@
       "runtimeExecutable": "cmd",
       "runtimeArgs": ["/c", "cd /d E:\\FinanceManager\\frontend && set PATH=C:\\Program Files\\nodejs;%PATH% && npm run dev"],
       "port": 5173
+    },
+    {
+      "name": "mobile",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": ["/c", "cd /d E:\\FinanceManager\\mobile && set PATH=C:\\Program Files\\nodejs;%PATH% && npx expo start --port 8081"],
+      "port": 8081
     }
   ]
 }
