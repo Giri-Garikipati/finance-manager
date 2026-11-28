@@ -54,7 +54,7 @@ python -m pytest
 4. [x] Richer payments: name, merchant, payment method, categories with sub-categories, tags, full history with search and filters
 5. [x] Recurring payments and a Subscriptions section grouped by kind
 6. [x] Bank statement CSV import with validation and duplicate detection
-7. [ ] Auto-categorisation rules
+7. [x] Auto-categorisation rules
 8. [ ] Dashboard API: spend by category, tag and payment method, monthly trend, income vs expenses, savings rate
 9. [ ] React app with charts and a quick add-payment form
 10. [ ] Monthly budgets per category with over-budget alerts

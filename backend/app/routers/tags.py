@@ -21,6 +21,21 @@ def get_own_tag(db: Session, user: User, tag_id: int) -> Tag:
     return tag
 
 
+def find_or_create_tags(db: Session, user: User, names: list[str]) -> list[Tag]:
+    """Turn tag names into Tag rows: reuse the user's existing tags, make new ones for the rest.
+
+    Used by payments and by category rules. New Tag objects are saved together with
+    whatever they're attached to.
+    """
+    if not names:
+        return []
+    existing = {
+        tag.name: tag
+        for tag in db.scalars(select(Tag).where(Tag.user_id == user.id, Tag.name.in_(names)))
+    }
+    return [existing.get(name) or Tag(user_id=user.id, name=name) for name in names]
+
+
 def payment_count(db: Session, tag: Tag) -> int:
     """How many payments have this tag: the number of its rows in the link table."""
     query = select(func.count()).select_from(transaction_tags).where(transaction_tags.c.tag_id == tag.id)

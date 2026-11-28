@@ -29,8 +29,14 @@ STARTER_CATEGORIES = [
 ]
 
 
-def add_starter_categories(db: Session, user_id: int) -> None:
-    """Add the starter list for a new user. The caller commits."""
+def add_starter_categories(db: Session, user_id: int) -> dict[tuple[str, str | None], Category]:
+    """Add the starter list for a new user. The caller commits.
+
+    Returns the new categories by name, for example ("Food & dining", "Street food")
+    for a sub-category and ("Shopping", None) for a main one, so the starter rules
+    can point at them.
+    """
+    created = {}
     for name, category_type, sub_names in STARTER_CATEGORIES:
         main = Category(user_id=user_id, name=name, type=category_type)
         # Putting the sub-categories in this list also sets each one's parent.
@@ -38,3 +44,7 @@ def add_starter_categories(db: Session, user_id: int) -> None:
             Category(user_id=user_id, name=sub_name, type=category_type) for sub_name in sub_names
         ]
         db.add(main)
+        created[(name, None)] = main
+        for sub in main.sub_categories:
+            created[(name, sub.name)] = sub
+    return created

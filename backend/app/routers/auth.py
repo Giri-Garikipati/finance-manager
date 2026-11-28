@@ -9,6 +9,7 @@ from app.models import User
 from app.schemas import Token, UserCreate, UserRead
 from app.security import CurrentUser, create_access_token, hash_password, verify_password
 from app.starter_categories import add_starter_categories
+from app.starter_rules import add_starter_rules
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -24,8 +25,9 @@ def signup(user_in: UserCreate, db: SessionDep) -> User:
     user = User(email=email, hashed_password=hash_password(user_in.password))
     db.add(user)
     db.flush()  # sends the INSERT now so user.id exists, but doesn't commit yet
-    add_starter_categories(db, user.id)
-    db.commit()  # the user and their categories are saved together, or not at all
+    categories = add_starter_categories(db, user.id)
+    add_starter_rules(db, user.id, categories)
+    db.commit()  # the user, their categories and their rules are saved together, or not at all
     db.refresh(user)  # reload from the database to get the new id and created_at
     return user
 

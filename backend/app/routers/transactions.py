@@ -9,6 +9,7 @@ from app.database import SessionDep
 from app.models import Category, Tag, Transaction, User
 from app.recurring import catch_up
 from app.routers.categories import check_category_choice
+from app.routers.tags import find_or_create_tags
 from app.schedule import Today
 from app.schemas import PaymentMethod, TransactionCreate, TransactionRead
 from app.security import CurrentUser
@@ -30,18 +31,6 @@ def get_own_transaction(db: Session, user: User, transaction_id: int) -> Transac
     if transaction is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Transaction not found")
     return transaction
-
-
-def find_or_create_tags(db: Session, user: User, names: list[str]) -> list[Tag]:
-    """Turn tag names into Tag rows: reuse the user's existing tags, make new ones for the rest."""
-    if not names:
-        return []
-    existing = {
-        tag.name: tag
-        for tag in db.scalars(select(Tag).where(Tag.user_id == user.id, Tag.name.in_(names)))
-    }
-    # New Tag objects are saved together with the payment they're attached to.
-    return [existing.get(name) or Tag(user_id=user.id, name=name) for name in names]
 
 
 @router.post("", response_model=TransactionRead, status_code=status.HTTP_201_CREATED)

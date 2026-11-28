@@ -4,6 +4,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
 from app.models import PAYMENT_METHODS
+from app.rules import normalise
 
 # "cash", "upi", "debit_card" and so on. Built from the one list in models.py,
 # so a new method only needs adding there.
@@ -11,6 +12,16 @@ PaymentMethod = Literal[PAYMENT_METHODS]
 
 # One tag name: 1 to 30 characters.
 TagName = Annotated[str, Field(min_length=1, max_length=30)]
+
+
+def clean_tag_names(tags: list[str]) -> list[str]:
+    """Trim, lowercase and drop duplicates: ["Friends", " friends "] becomes ["friends"]."""
+    cleaned = []
+    for tag in tags:
+        tag = tag.strip().lower()
+        if tag and tag not in cleaned:
+            cleaned.append(tag)
+    return cleaned
 
 
 class UserCreate(BaseModel):
@@ -137,13 +148,7 @@ class TransactionCreate(BaseModel):
     @field_validator("tags")
     @classmethod
     def clean_tags(cls, tags: list[str]) -> list[str]:
-        """Trim, lowercase and drop duplicates: ["Friends", " friends "] becomes ["friends"]."""
-        cleaned = []
-        for tag in tags:
-            tag = tag.strip().lower()
-            if tag and tag not in cleaned:
-                cleaned.append(tag)
-        return cleaned
+        return clean_tag_names(tags)
 
 
 class TransactionRead(BaseModel):
@@ -186,6 +191,10 @@ class ImportLine(BaseModel):
     amount_minor: int | None
     description: str | None
     payment_method: str | None
+    # Filled in by the category rules (step 7). None means "Uncategorised".
+    category_name: str | None
+    merchant: str | None
+    tags: list[str]
 
 
 class ImportReport(BaseModel):
@@ -269,6 +278,59 @@ class RecurringPaymentRead(BaseModel):
     status: str
     monthly_cost_minor: int  # average per month, for example a yearly Rs 3,500 is Rs 291.67
     yearly_cost_minor: int  # exact
+
+
+class RuleCreate(BaseModel):
+    """What adding or editing a category rule accepts."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    match_text: str = Field(min_length=1, max_length=100)  # whole words to look for, like "swiggy"
+    category_id: int
+    merchant: str | None = Field(default=None, max_length=100)
+    tags: list[TagName] = Field(default_factory=list, max_length=10)
+
+    @field_validator("match_text")
+    @classmethod
+    def has_a_word(cls, text: str) -> str:
+        if not normalise(text):
+            raise ValueError("The text to look for needs at least one letter or number")
+        return text
+
+    @field_validator("merchant")
+    @classmethod
+    def blank_means_none(cls, value: str | None) -> str | None:
+        return value or None
+
+    @field_validator("tags")
+    @classmethod
+    def clean_tags(cls, tags: list[str]) -> list[str]:
+        return clean_tag_names(tags)
+
+
+class RuleRead(BaseModel):
+    """What the API returns about a category rule."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    match_text: str
+    category: CategoryBrief
+    merchant: str | None
+    tags: list[str] = Field(validation_alias="tag_names")
+
+
+class RuleMatch(BaseModel):
+    """Which rule would win for a piece of bank text. rule is None if no rule fits."""
+
+    text: str
+    rule: RuleRead | None
+
+
+class RulesApplied(BaseModel):
+    """How many uncategorised payments the rules filled in."""
+
+    updated: int
 
 
 class SubscriptionKind(BaseModel):

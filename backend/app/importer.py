@@ -7,7 +7,7 @@ so every rule can be tested with a few lines of text.
 import csv
 import hashlib
 import io
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 
@@ -52,6 +52,10 @@ class StatementLine:
     reference: str | None = None
     payment_method: str | None = None
     fingerprint: str | None = None
+    # Filled in later by the category rules (step 7), not by the reader.
+    category_name: str | None = None
+    merchant: str | None = None
+    tags: list[str] = field(default_factory=list)
 
 
 def parse_amount(text: str) -> int:

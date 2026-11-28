@@ -7,6 +7,8 @@ from sqlalchemy.exc import IntegrityError
 from app.database import SessionDep
 from app.importer import ImportFileError, parse_statement
 from app.models import Transaction
+from app.routers.rules import load_rules
+from app.rules import apply_rule, best_rule
 from app.schemas import ImportLine, ImportReport
 from app.security import CurrentUser
 
@@ -53,10 +55,23 @@ def import_csv(
             line.status = "duplicate"
             line.message = "Already imported, so it is skipped"
 
+    # Step 7: find the rule for each line, so the preview already shows its category.
+    rules = load_rules(db, current_user)
+    rule_for_line = {}
+    for line in lines:
+        if line.status == "error":
+            continue
+        rule = best_rule(rules, line.description, line.type)
+        if rule is not None:
+            rule_for_line[line.line] = rule
+            line.category_name = rule.category.name
+            line.merchant = rule.merchant
+            line.tags = rule.tag_names
+
     new_lines = [line for line in lines if line.status == "new"]
     if not dry_run and new_lines:
-        db.add_all(
-            Transaction(
+        for line in new_lines:
+            payment = Transaction(
                 user_id=current_user.id,
                 type=line.type,
                 name=line.description[:100],
@@ -67,8 +82,9 @@ def import_csv(
                 bank_description=line.description[:255],
                 import_fingerprint=line.fingerprint,
             )
-            for line in new_lines
-        )
+            if line.line in rule_for_line:
+                apply_rule(payment, rule_for_line[line.line])
+            db.add(payment)
         try:
             db.commit()  # all new lines are saved together, or none are
         except IntegrityError:

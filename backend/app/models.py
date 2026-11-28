@@ -206,3 +206,33 @@ class RecurringPayment(Base):
     @property
     def monthly_cost_minor(self) -> int:
         return monthly_cost(self.amount_minor, self.frequency)
+
+
+# A rule's tags: the same many-to-many idea as transaction_tags.
+rule_tags = Table(
+    "rule_tags",
+    Base.metadata,
+    Column("rule_id", ForeignKey("category_rules.id", ondelete="CASCADE"), primary_key=True),
+    Column("tag_id", ForeignKey("tags.id", ondelete="CASCADE"), primary_key=True),
+)
+
+
+class CategoryRule(Base):
+    """ "When the bank's text contains SWIGGY, use Food delivery." Each user edits their own."""
+
+    __tablename__ = "category_rules"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    match_text: Mapped[str] = mapped_column(String(100))  # whole words to look for
+    # A rule without its category means nothing, so deleting a category deletes its rules.
+    category_id: Mapped[int] = mapped_column(ForeignKey("categories.id", ondelete="CASCADE"), index=True)
+    merchant: Mapped[str | None] = mapped_column(String(100))  # set on the payment if it has none
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+    category: Mapped[Category] = relationship()
+    tags: Mapped[list[Tag]] = relationship(secondary=rule_tags, order_by=Tag.name)
+
+    @property
+    def tag_names(self) -> list[str]:
+        return [tag.name for tag in self.tags]

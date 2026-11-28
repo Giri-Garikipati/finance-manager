@@ -46,7 +46,7 @@ def test_import_saves_the_new_lines(client, asha):
     assert swiggy["transaction_date"] == "2026-11-02"
     assert swiggy["payment_method"] == "upi"
     assert swiggy["bank_description"] == "UPI-SWIGGY-ORDER"
-    assert swiggy["category"] is None  # step 7's rules will fill this in
+    assert swiggy["category"]["name"] == "Food delivery"  # from the starter rule for SWIGGY
 
 
 def test_importing_the_same_file_twice_adds_nothing(client, asha):
