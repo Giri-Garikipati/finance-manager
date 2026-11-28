@@ -12,11 +12,27 @@ This is a portfolio project, built one small step at a time.
 
 ## Run the backend (Windows Command Prompt)
 
+First time only:
+
 ```cmd
 cd backend
 python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
+copy .env.example .env
+```
+
+Open `.env` and replace `change-me` with a secret from `python -c "import secrets; print(secrets.token_hex(32))"`.
+
+Create or update the database tables (run again whenever a new migration is added):
+
+```cmd
+alembic upgrade head
+```
+
+Start the server:
+
+```cmd
 fastapi dev app\main.py
 ```
 
@@ -33,7 +49,7 @@ python -m pytest
 ## Roadmap (version 1)
 
 1. [x] Project skeleton and a `/health` endpoint
-2. [ ] Users, sign-up and JWT login
+2. [x] Users, sign-up and JWT login
 3. [ ] Transactions: create, list, edit, delete
 4. [ ] Bank statement CSV import with validation and duplicate detection
 5. [ ] Auto-categorisation rules
