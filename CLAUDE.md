@@ -19,7 +19,7 @@ A personal finance app for my Android phone that works completely without intern
 - Never commit secrets. Keep keys in `.env` files that are listed in `.gitignore`.
 - Use realistic fake data for previews, tests and demos. My real data lives only on my phone and in backup files I make myself: never on a server, never in the repo. Real bank statements on the laptop live only in `data/private/`, which is git-ignored.
 - After each working step: commit with a clear message, push to GitHub, and remind me what was saved.
-- Commit messages contain no AI co-author lines (no "Co-Authored-By"). The README says honestly how the project was built.
+- Commit messages contain no AI co-author lines (no "Co-Authored-By").
 - The repository is public: never put my email address, real data or secrets in files or commit messages.
 
 ## Stack

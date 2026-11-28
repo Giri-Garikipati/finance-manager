@@ -128,7 +128,3 @@ Later: a Germany module for tracking tax-deductible costs and receipts during th
 - Real payments live only on the phone and in backup files the owner makes. Never on a server, never in this repository.
 - Real bank statements on a laptop stay in `data/private/`, which git ignores, as are `.env` files and local databases.
 - All data in tests, screenshots and demos is made up.
-
-## How this was built
-
-I built this project with Claude Code, an AI coding assistant, as a pair programmer. I decided what to build and how it should behave, made the design decisions, reviewed every step, and can walk through and explain any part of the code. The working rules I gave it are in [CLAUDE.md](CLAUDE.md).
