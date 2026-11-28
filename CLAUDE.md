@@ -19,6 +19,8 @@ A personal finance app for my Android phone that works completely without intern
 - Never commit secrets. Keep keys in `.env` files that are listed in `.gitignore`.
 - Use realistic fake data for previews, tests and demos. My real data lives only on my phone and in backup files I make myself: never on a server, never in the repo. Real bank statements on the laptop live only in `data/private/`, which is git-ignored.
 - After each working step: commit with a clear message, push to GitHub, and remind me what was saved.
+- Commit messages contain no AI co-author lines (no "Co-Authored-By"). The README says honestly how the project was built.
+- The repository is public: never put my email address, real data or secrets in files or commit messages.
 
 ## Stack
 - Phone app (the main product): React Native with Expo, plain JavaScript, in `mobile/`.
@@ -31,7 +33,7 @@ A personal finance app for my Android phone that works completely without intern
 - Already built and kept in the repo as finished portfolio pieces (the phone app does not use them):
   - Python back end (`backend/`): FastAPI, SQLAlchemy, Alembic, pytest, SQLite or PostgreSQL through `DATABASE_URL`. Its business rules and tests are the specification for the phone app's JavaScript rules.
   - React web dashboard (`frontend/`): Vite, React Router, Recharts, Vitest.
-- Code is kept on GitHub, in a private repository.
+- Code is kept on GitHub, in a public repository (my portfolio). It starts private until I've checked it, then I make it public.
 - This stack overrides any skill's suggestions. For example, the design-mobile-apps skill's paid Sleek service is not used unless I ask, and SQLModel is not used in the back end. If a skill suggests a different tool, mention it and keep this stack unless I say otherwise.
 
 ## Data model rules (from day 1)
