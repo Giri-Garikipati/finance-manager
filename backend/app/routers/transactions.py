@@ -2,14 +2,36 @@ from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.database import SessionDep
-from app.models import Transaction, User
+from app.models import Category, Transaction, User
 from app.schemas import TransactionCreate, TransactionRead
 from app.security import CurrentUser
 
 router = APIRouter(prefix="/transactions", tags=["transactions"])
+
+
+def check_category(db: Session, user: User, transaction_in: TransactionCreate) -> None:
+    """The chosen category must be one of this user's, and of the same type.
+
+    Answers 422 (bad data in the request), not 404, because the problem is a value
+    in the body, not the address of the request.
+    """
+    if transaction_in.category_id is None:
+        return  # no category: the payment is "Uncategorised"
+    category = db.scalar(
+        select(Category).where(
+            Category.id == transaction_in.category_id, Category.user_id == user.id
+        )
+    )
+    if category is None:
+        raise HTTPException(status_code=422, detail="Category not found")
+    if category.type != transaction_in.type:
+        raise HTTPException(
+            status_code=422,
+            detail=f"This payment is {transaction_in.type}, but the category is for {category.type}",
+        )
 
 
 def get_own_transaction(db: Session, user: User, transaction_id: int) -> Transaction:
@@ -32,6 +54,7 @@ def get_own_transaction(db: Session, user: User, transaction_id: int) -> Transac
 def create_transaction(
     transaction_in: TransactionCreate, db: SessionDep, current_user: CurrentUser
 ) -> Transaction:
+    check_category(db, current_user, transaction_in)
     # model_dump() turns the request data into a dict: {"type": "expense", ...}
     transaction = Transaction(**transaction_in.model_dump(), user_id=current_user.id)
     db.add(transaction)
@@ -50,6 +73,8 @@ def list_transactions(
     query = (
         select(Transaction)
         .where(Transaction.user_id == current_user.id)
+        # Load the categories (and their parents) in two extra queries, not one per row.
+        .options(selectinload(Transaction.category).selectinload(Category.parent))
         .order_by(Transaction.transaction_date.desc(), Transaction.id.desc())  # newest first
         .limit(limit)
         .offset(offset)
@@ -67,6 +92,7 @@ def update_transaction(
     transaction_id: int, transaction_in: TransactionCreate, db: SessionDep, current_user: CurrentUser
 ) -> Transaction:
     transaction = get_own_transaction(db, current_user, transaction_id)
+    check_category(db, current_user, transaction_in)
     # Copy every field from the request onto the saved transaction.
     for field, value in transaction_in.model_dump().items():
         setattr(transaction, field, value)

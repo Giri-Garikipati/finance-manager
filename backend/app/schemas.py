@@ -29,10 +29,57 @@ class Token(BaseModel):
     token_type: str
 
 
+class CategoryCreate(BaseModel):
+    """What adding a category accepts. Leave parent_id out for a main category."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    name: str = Field(min_length=1, max_length=50)
+    type: Literal["income", "expense"]
+    parent_id: int | None = None
+
+
+class CategoryRename(BaseModel):
+    """What renaming a category accepts."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    name: str = Field(min_length=1, max_length=50)
+
+
+class SubCategoryRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+
+
+class CategoryRead(BaseModel):
+    """A category, with its sub-categories when it is a main category."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    type: str
+    parent_id: int | None
+    sub_categories: list[SubCategoryRead]
+
+
+class CategoryBrief(BaseModel):
+    """How a transaction shows its category, for example Street food in Food & dining."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    parent_name: str | None
+
+
 class TransactionCreate(BaseModel):
     """What adding or editing a transaction accepts."""
 
-    # Removes spaces at the start and end of text, so " Food " becomes "Food".
+    # Removes spaces at the start and end of text, so " Swiggy " becomes "Swiggy".
     model_config = ConfigDict(str_strip_whitespace=True)
 
     type: Literal["income", "expense"]
@@ -42,7 +89,8 @@ class TransactionCreate(BaseModel):
     # Required on purpose: the app never assumes a currency.
     currency: Literal["INR", "EUR"]
     transaction_date: date
-    category: str = Field(default="Uncategorised", min_length=1, max_length=50)
+    # One of your own categories (main or sub). Leave it out for "Uncategorised".
+    category_id: int | None = None
     note: str | None = Field(default=None, max_length=500)
 
 
@@ -56,7 +104,7 @@ class TransactionRead(BaseModel):
     amount_minor: int
     currency: str
     transaction_date: date
-    category: str
+    category: CategoryBrief | None  # None means "Uncategorised"
     note: str | None
     tax_tag: str | None
     receipt_path: str | None

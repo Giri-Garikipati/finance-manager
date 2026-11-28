@@ -14,7 +14,6 @@ def swiggy_order(**changes):
         "amount_minor": 24950,  # Rs 249.50
         "currency": "INR",
         "transaction_date": "2026-11-27",
-        "category": "Food delivery",
         "note": "Swiggy dinner",
     }
     payload.update(changes)
@@ -74,13 +73,40 @@ def test_add_rejects_unknown_type(client, asha):
     assert response.status_code == 422
 
 
-def test_add_without_category_uses_uncategorised(client, asha):
-    payload = swiggy_order()
-    del payload["category"]
+def test_add_without_category_is_uncategorised(client, asha):
+    response = add(client, asha, swiggy_order())
 
-    response = add(client, asha, payload)
+    assert response.status_code == 201
+    assert response.json()["category"] is None  # shown as "Uncategorised"
 
-    assert response.json()["category"] == "Uncategorised"
+
+def test_add_with_category_shows_its_name_and_parent(client, asha, category_id):
+    street_food_id = category_id(asha, "Street food", parent="Food & dining")
+
+    response = add(client, asha, swiggy_order(category_id=street_food_id))
+
+    assert response.status_code == 201
+    assert response.json()["category"] == {
+        "id": street_food_id,
+        "name": "Street food",
+        "parent_name": "Food & dining",
+    }
+
+
+def test_add_with_someone_elses_category_is_refused(client, asha, ravi, category_id):
+    ravis_category_id = category_id(ravi, "Food delivery", parent="Food & dining")
+
+    response = add(client, asha, swiggy_order(category_id=ravis_category_id))
+
+    assert response.status_code == 422
+
+
+def test_expense_cannot_use_an_income_category(client, asha, category_id):
+    salary_id = category_id(asha, "Salary", parent="Income")
+
+    response = add(client, asha, swiggy_order(category_id=salary_id))
+
+    assert response.status_code == 422
 
 
 def test_add_leaves_tax_fields_empty(client, asha):
@@ -113,6 +139,17 @@ def test_list_is_newest_first(client, asha):
     assert dates == ["2026-11-15", "2026-11-08", "2026-11-01"]
 
 
+def test_list_shows_each_payments_category(client, asha, category_id):
+    delivery_id = category_id(asha, "Food delivery", parent="Food & dining")
+    add(client, asha, swiggy_order(category_id=delivery_id))
+    add(client, asha, swiggy_order())
+
+    response = client.get("/transactions", headers=asha)
+
+    categories = [t["category"]["name"] if t["category"] else None for t in response.json()]
+    assert sorted(categories, key=str) == ["Food delivery", None]
+
+
 def test_list_limit_caps_results(client, asha):
     for _ in range(3):
         add(client, asha, swiggy_order())
@@ -130,13 +167,13 @@ def test_edit_updates_my_transaction(client, asha):
 
     response = client.put(
         f"/transactions/{transaction_id}",
-        json=swiggy_order(amount_minor=30000, category="Eating out"),
+        json=swiggy_order(amount_minor=30000, note="Dinner with Ravi"),
         headers=asha,
     )
 
     assert response.status_code == 200
     assert response.json()["amount_minor"] == 30000
-    assert response.json()["category"] == "Eating out"
+    assert response.json()["note"] == "Dinner with Ravi"
 
 
 def test_edit_uses_the_same_rules(client, asha):
@@ -192,7 +229,6 @@ def fake_row(**changes):
         "amount_minor": 100,
         "currency": "INR",
         "transaction_date": date(2026, 11, 1),
-        "category": "Test",
     }
     fields.update(changes)
     return Transaction(**fields)

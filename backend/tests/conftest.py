@@ -65,3 +65,24 @@ def asha(client):
 def ravi(client):
     """Headers for a second logged-in fake user, Ravi."""
     return log_in_as(client, "ravi.kumar@example.com")
+
+
+@pytest.fixture
+def category_id(client):
+    """A function that looks up the id of one of a user's categories by name.
+
+    category_id(asha, "Food & dining")                          -> a main category
+    category_id(asha, "Street food", parent="Food & dining")    -> a sub-category
+    """
+
+    def find(headers, name, parent=None):
+        for main in client.get("/categories", headers=headers).json():
+            if parent is None and main["name"] == name:
+                return main["id"]
+            if main["name"] == parent:
+                for sub in main["sub_categories"]:
+                    if sub["name"] == name:
+                        return sub["id"]
+        raise AssertionError(f"No category called {name!r}")
+
+    return find

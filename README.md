@@ -51,12 +51,15 @@ python -m pytest
 1. [x] Project skeleton and a `/health` endpoint
 2. [x] Users, sign-up and JWT login
 3. [x] Transactions: create, list, edit, delete
-4. [ ] Bank statement CSV import with validation and duplicate detection
-5. [ ] Auto-categorisation rules
-6. [ ] Dashboard API: spend by category, monthly trend, income vs expenses, savings rate
-7. [ ] React dashboard with charts
-8. [ ] Monthly budgets per category with over-budget alerts
-9. [ ] Rule-based insights
+4. [ ] Richer payments: name, merchant, payment method, categories with sub-categories, tags, full history with search and filters
+5. [ ] Recurring payments and a Subscriptions section grouped by kind
+6. [ ] Bank statement CSV import with validation and duplicate detection
+7. [ ] Auto-categorisation rules
+8. [ ] Dashboard API: spend by category, tag and payment method, monthly trend, income vs expenses, savings rate
+9. [ ] React app with charts and a quick add-payment form
+10. [ ] Monthly budgets per category with over-budget alerts
+11. [ ] Savings goals
+12. [ ] Rule-based insights
 
 ## Privacy
 
