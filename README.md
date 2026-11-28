@@ -51,7 +51,7 @@ python -m pytest
 1. [x] Project skeleton and a `/health` endpoint
 2. [x] Users, sign-up and JWT login
 3. [x] Transactions: create, list, edit, delete
-4. [ ] Richer payments: name, merchant, payment method, categories with sub-categories, tags, full history with search and filters
+4. [x] Richer payments: name, merchant, payment method, categories with sub-categories, tags, full history with search and filters
 5. [ ] Recurring payments and a Subscriptions section grouped by kind
 6. [ ] Bank statement CSV import with validation and duplicate detection
 7. [ ] Auto-categorisation rules

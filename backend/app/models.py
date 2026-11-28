@@ -1,7 +1,17 @@
 from datetime import date, datetime, timezone
 from typing import Optional
 
-from sqlalchemy import BigInteger, CheckConstraint, Date, DateTime, ForeignKey, String
+from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
+    Column,
+    Date,
+    DateTime,
+    ForeignKey,
+    String,
+    Table,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -52,6 +62,43 @@ class Category(Base):
         return self.parent.name if self.parent else None
 
 
+class Tag(Base):
+    """A free label like "friends" or "goa-trip". A payment can have many tags."""
+
+    __tablename__ = "tags"
+    # The same user can't have two tags with the same name.
+    __table_args__ = (UniqueConstraint("user_id", "name"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    name: Mapped[str] = mapped_column(String(30))  # always saved in lowercase
+
+
+# The link table between payments and tags: one row per "this payment has this tag".
+# It has no class of its own because it only holds the two ids. If a payment or a
+# tag is deleted, the database deletes its link rows too (ON DELETE CASCADE).
+transaction_tags = Table(
+    "transaction_tags",
+    Base.metadata,
+    Column("transaction_id", ForeignKey("transactions.id", ondelete="CASCADE"), primary_key=True),
+    Column("tag_id", ForeignKey("tags.id", ondelete="CASCADE"), primary_key=True),
+)
+
+# The payment methods the app knows. Stored as these short codes, which never change;
+# the screen can show nicer labels. Kept only here (no database rule), so adding one
+# later, for example Girocard or PayPal in Germany, is a one-line change.
+PAYMENT_METHODS = (
+    "cash",
+    "upi",
+    "debit_card",
+    "credit_card",
+    "net_banking",
+    "bank_transfer",
+    "wallet",
+    "pay_later",
+)
+
+
 class Transaction(Base):
     __tablename__ = "transactions"
     __table_args__ = (
@@ -64,6 +111,7 @@ class Transaction(Base):
     # Whose transaction this is. Must point to a real user.
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     type: Mapped[str] = mapped_column(String(7))  # "income" or "expense"
+    name: Mapped[str] = mapped_column(String(100))  # what you call it, for example "Taco"
     # Money in minor units (paise, cents), never a float. Always above 0:
     # "type" says whether money came in or went out. BigInteger because
     # PostgreSQL's normal integer stops at about Rs 2.1 crore in paise.
@@ -76,6 +124,8 @@ class Transaction(Base):
     category_id: Mapped[int | None] = mapped_column(
         ForeignKey("categories.id", ondelete="SET NULL"), index=True
     )
+    merchant: Mapped[str | None] = mapped_column(String(100))  # where you paid
+    payment_method: Mapped[str | None] = mapped_column(String(20))  # one of PAYMENT_METHODS
     note: Mapped[str | None] = mapped_column(String(500))
     # For the Germany module (summer 2027). They exist now so that module
     # needs no migration, but stay empty in version 1.
@@ -87,3 +137,9 @@ class Transaction(Base):
     )
 
     category: Mapped[Optional[Category]] = relationship()
+    # Many-to-many: SQLAlchemy reads and writes the link table for us.
+    tags: Mapped[list[Tag]] = relationship(secondary=transaction_tags, order_by=Tag.name)
+
+    @property
+    def tag_names(self) -> list[str]:
+        return [tag.name for tag in self.tags]

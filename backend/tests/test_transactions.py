@@ -11,6 +11,7 @@ def swiggy_order(**changes):
     """A valid fake expense. Pass keyword arguments to change fields for one test."""
     payload = {
         "type": "expense",
+        "name": "Swiggy dinner",
         "amount_minor": 24950,  # Rs 249.50
         "currency": "INR",
         "transaction_date": "2026-11-27",
@@ -36,6 +37,36 @@ def test_add_returns_amount_in_paise(client, asha):
     assert body["currency"] == "INR"
     assert body["type"] == "expense"
     assert body["transaction_date"] == "2026-11-27"
+
+
+def test_add_requires_a_name(client, asha):
+    payload = swiggy_order()
+    del payload["name"]
+
+    response = add(client, asha, payload)
+
+    assert response.status_code == 422
+
+
+def test_add_saves_merchant_and_payment_method(client, asha):
+    response = add(client, asha, swiggy_order(merchant="Swiggy", payment_method="upi"))
+
+    assert response.status_code == 201
+    assert response.json()["merchant"] == "Swiggy"
+    assert response.json()["payment_method"] == "upi"
+
+
+def test_merchant_and_payment_method_are_optional(client, asha):
+    response = add(client, asha, swiggy_order())
+
+    assert response.json()["merchant"] is None
+    assert response.json()["payment_method"] is None
+
+
+def test_add_rejects_unknown_payment_method(client, asha):
+    response = add(client, asha, swiggy_order(payment_method="bitcoin"))
+
+    assert response.status_code == 422
 
 
 def test_add_requires_login(client):
@@ -226,6 +257,7 @@ def fake_row(**changes):
     fields = {
         "user_id": 1,
         "type": "expense",
+        "name": "Test payment",
         "amount_minor": 100,
         "currency": "INR",
         "transaction_date": date(2026, 11, 1),

@@ -14,6 +14,7 @@ def add_payment(client, headers, category_id):
     """Add a fake Rs 349 expense in the given category and return its id."""
     payload = {
         "type": "expense",
+        "name": "Swiggy dinner",
         "amount_minor": 34900,
         "currency": "INR",
         "transaction_date": "2026-11-18",
