@@ -55,7 +55,7 @@ python -m pytest
 5. [x] Recurring payments and a Subscriptions section grouped by kind
 6. [x] Bank statement CSV import with validation and duplicate detection
 7. [x] Auto-categorisation rules
-8. [ ] Dashboard API: spend by category, tag and payment method, monthly trend, income vs expenses, savings rate
+8. [x] Dashboard API: spend by category, tag and payment method, monthly trend, income vs expenses, savings rate
 9. [ ] React app with charts and a quick add-payment form
 10. [ ] Monthly budgets per category with over-budget alerts
 11. [ ] Savings goals

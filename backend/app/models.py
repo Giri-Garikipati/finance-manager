@@ -8,6 +8,7 @@ from sqlalchemy import (
     Date,
     DateTime,
     ForeignKey,
+    Index,
     String,
     Table,
     UniqueConstraint,
@@ -112,6 +113,9 @@ class Transaction(Base):
         UniqueConstraint("recurring_payment_id", "transaction_date"),
         # The same bank statement line can't be imported twice for one user.
         UniqueConstraint("user_id", "import_fingerprint"),
+        # Lets the database jump straight to one user's payments in a date range,
+        # like a book's index, so monthly totals stay fast with years of data.
+        Index("ix_transactions_user_id_transaction_date", "user_id", "transaction_date"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)

@@ -159,10 +159,15 @@ def delete_recurring_payment(recurring_id: int, db: SessionDep, current_user: Cu
 @summary_router.get("/summary")
 def subscriptions_summary(db: SessionDep, current_user: CurrentUser) -> list[SubscriptionSummary]:
     """Active recurring expenses, totalled per currency and grouped by kind (their category)."""
+    return subscription_summaries(db, current_user)
+
+
+def subscription_summaries(db: Session, user: User) -> list[SubscriptionSummary]:
+    """The work behind the summary endpoint, also used by the dashboard."""
     active = db.scalars(
         select(RecurringPayment)
         .where(
-            RecurringPayment.user_id == current_user.id,
+            RecurringPayment.user_id == user.id,
             RecurringPayment.status == "active",
             RecurringPayment.type == "expense",
         )

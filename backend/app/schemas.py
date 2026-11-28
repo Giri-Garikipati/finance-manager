@@ -333,6 +333,75 @@ class RulesApplied(BaseModel):
     updated: int
 
 
+class DashboardSummary(BaseModel):
+    """One month in one currency: what came in, what went out, what was left."""
+
+    month: str
+    currency: str
+    earned_minor: int
+    spent_minor: int
+    saved_minor: int  # earned - spent; negative if you spent more than you earned
+    savings_rate_percent: int | None  # whole percent of what you earned; None if you earned nothing
+    payments_in: int
+    payments_out: int
+    subscriptions_monthly_minor: int
+
+
+class SubCategorySpend(BaseModel):
+    id: int
+    name: str
+    total_minor: int
+
+
+class CategorySpend(BaseModel):
+    """A main category's total, with its sub-categories inside. id is None for "Uncategorised"."""
+
+    id: int | None
+    name: str
+    total_minor: int
+    share_percent: int | None
+    direct_minor: int  # money put in the main category itself, not in one of its sub-categories
+    sub_categories: list[SubCategorySpend]
+
+
+class SpendingByCategory(BaseModel):
+    month: str
+    currency: str
+    type: str
+    total_minor: int
+    categories: list[CategorySpend]
+
+
+class LabelSpend(BaseModel):
+    """One tag or payment method, with its total and how many payments."""
+
+    label: str
+    total_minor: int
+    share_percent: int | None
+    payments: int
+
+
+class SpendingByLabel(BaseModel):
+    """Totals per tag or per payment method. total_minor is the month's whole spending."""
+
+    month: str
+    currency: str
+    total_minor: int
+    items: list[LabelSpend]
+
+
+class TrendMonth(BaseModel):
+    month: str
+    spent_minor: int
+    earned_minor: int
+    saved_minor: int
+
+
+class Trend(BaseModel):
+    currency: str
+    months: list[TrendMonth]
+
+
 class SubscriptionKind(BaseModel):
     """One kind of subscription (its category), for example Video streaming."""
 
