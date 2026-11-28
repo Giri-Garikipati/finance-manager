@@ -110,6 +110,8 @@ class Transaction(Base):
         # catch up at the same moment. (Empty values don't clash, so one-off payments
         # are never affected.)
         UniqueConstraint("recurring_payment_id", "transaction_date"),
+        # The same bank statement line can't be imported twice for one user.
+        UniqueConstraint("user_id", "import_fingerprint"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -141,6 +143,10 @@ class Transaction(Base):
     recurring_payment_id: Mapped[int | None] = mapped_column(
         ForeignKey("recurring_payments.id", ondelete="SET NULL")
     )
+    # Only for payments imported from a bank statement: the bank's original text
+    # (step 7's rules read it), and a code that identifies the statement line.
+    bank_description: Mapped[str | None] = mapped_column(String(255))
+    import_fingerprint: Mapped[str | None] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now, onupdate=utc_now

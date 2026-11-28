@@ -167,8 +167,37 @@ class TransactionRead(BaseModel):
     receipt_path: str | None
     # Which recurring payment added this one. None for one-off payments.
     recurring_payment_id: int | None
+    # The bank's original text, for payments imported from a statement.
+    bank_description: str | None
     created_at: datetime
     updated_at: datetime
+
+
+class ImportLine(BaseModel):
+    """One line of an imported statement: new, already imported, or a problem."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    line: int
+    status: Literal["new", "duplicate", "error"]
+    message: str | None
+    transaction_date: date | None
+    type: str | None
+    amount_minor: int | None
+    description: str | None
+    payment_method: str | None
+
+
+class ImportReport(BaseModel):
+    """What happened to a statement. In a preview (dry_run) nothing is saved."""
+
+    dry_run: bool
+    currency: str
+    new: int
+    duplicates: int
+    errors: int
+    imported: int  # how many payments were saved: 0 in a preview
+    lines: list[ImportLine]
 
 
 Frequency = Literal["weekly", "monthly", "yearly"]
