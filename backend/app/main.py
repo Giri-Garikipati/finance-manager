@@ -1,8 +1,19 @@
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
+from app.config import settings
 from app.routers import auth, categories, dashboard, imports, recurring, rules, tags, transactions
 
 app = FastAPI(title="Finance Manager")
+
+# Browsers only let a page read answers from another address if that address says so
+# (CORS). We allow exactly one website: our own React app.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[settings.frontend_origin],
+    allow_methods=["*"],
+    allow_headers=["Authorization", "Content-Type"],
+)
 app.include_router(auth.router)
 app.include_router(categories.router)
 app.include_router(tags.router)

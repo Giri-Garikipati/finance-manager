@@ -14,3 +14,7 @@ data/private/
 __pycache__/
 *.pyc
 .pytest_cache/
+
+# Front end: downloaded packages (npm install brings them back) and built files
+node_modules/
+dist/
