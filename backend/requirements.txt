@@ -4,4 +4,5 @@ alembic
 pydantic-settings
 pwdlib[argon2]
 pyjwt
+tzdata
 pytest

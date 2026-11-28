@@ -7,6 +7,9 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.database import SessionDep
 from app.models import Category, Tag, Transaction, User
+from app.recurring import catch_up
+from app.routers.categories import check_category_choice
+from app.schedule import Today
 from app.schemas import PaymentMethod, TransactionCreate, TransactionRead
 from app.security import CurrentUser
 
@@ -29,28 +32,6 @@ def get_own_transaction(db: Session, user: User, transaction_id: int) -> Transac
     return transaction
 
 
-def check_category(db: Session, user: User, transaction_in: TransactionCreate) -> None:
-    """The chosen category must be one of this user's, and of the same type.
-
-    Answers 422 (bad data in the request), not 404, because the problem is a value
-    in the body, not the address of the request.
-    """
-    if transaction_in.category_id is None:
-        return  # no category: the payment is "Uncategorised"
-    category = db.scalar(
-        select(Category).where(
-            Category.id == transaction_in.category_id, Category.user_id == user.id
-        )
-    )
-    if category is None:
-        raise HTTPException(status_code=422, detail="Category not found")
-    if category.type != transaction_in.type:
-        raise HTTPException(
-            status_code=422,
-            detail=f"This payment is {transaction_in.type}, but the category is for {category.type}",
-        )
-
-
 def find_or_create_tags(db: Session, user: User, names: list[str]) -> list[Tag]:
     """Turn tag names into Tag rows: reuse the user's existing tags, make new ones for the rest."""
     if not names:
@@ -67,7 +48,7 @@ def find_or_create_tags(db: Session, user: User, names: list[str]) -> list[Tag]:
 def create_transaction(
     transaction_in: TransactionCreate, db: SessionDep, current_user: CurrentUser
 ) -> Transaction:
-    check_category(db, current_user, transaction_in)
+    check_category_choice(db, current_user, transaction_in.category_id, transaction_in.type)
     tags = find_or_create_tags(db, current_user, transaction_in.tags)
     # model_dump() turns the request data into a dict: {"type": "expense", ...}.
     # Tags are left out here because they live in their own table.
@@ -83,6 +64,7 @@ def create_transaction(
 def list_transactions(
     db: SessionDep,
     current_user: CurrentUser,
+    today: Today,
     search: Annotated[str | None, Query(max_length=100)] = None,
     date_from: date | None = None,
     date_to: date | None = None,
@@ -93,6 +75,9 @@ def list_transactions(
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> list[Transaction]:
+    # First add any recurring payments that have come due, so the history is up to date.
+    catch_up(db, current_user, today)
+
     query = select(Transaction).where(Transaction.user_id == current_user.id)
 
     # Each filter that was sent adds one more condition. A payment must match all of them.
@@ -151,7 +136,7 @@ def update_transaction(
     transaction_id: int, transaction_in: TransactionCreate, db: SessionDep, current_user: CurrentUser
 ) -> Transaction:
     transaction = get_own_transaction(db, current_user, transaction_id)
-    check_category(db, current_user, transaction_in)
+    check_category_choice(db, current_user, transaction_in.category_id, transaction_in.type)
     tags = find_or_create_tags(db, current_user, transaction_in.tags)
     # Copy every field from the request onto the saved transaction, then replace its tags.
     for field, value in transaction_in.model_dump(exclude={"tags"}).items():

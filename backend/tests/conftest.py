@@ -6,12 +6,16 @@ import os
 os.environ["DATABASE_URL"] = "sqlite://"  # in-memory; never used, because get_db is replaced below
 os.environ["JWT_SECRET_KEY"] = "test-only-secret-key-0123456789abcdef"
 
+from datetime import date  # noqa: E402
+from types import SimpleNamespace  # noqa: E402
+
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy.orm import sessionmaker  # noqa: E402
 
 from app.database import Base, get_db, make_engine  # noqa: E402
 from app.main import app  # noqa: E402
+from app.schedule import today  # noqa: E402
 
 TEST_PASSWORD = "correct-horse-42"
 
@@ -30,8 +34,17 @@ def engine(tmp_path):
 
 
 @pytest.fixture
-def client(engine):
-    """A test client whose requests use the test database."""
+def clock():
+    """The date the app thinks is "today" during a test: 28 Nov 2026 unless a test changes it.
+
+    A test can "time travel" with: clock.today = date(2026, 12, 15)
+    """
+    return SimpleNamespace(today=date(2026, 11, 28))
+
+
+@pytest.fixture
+def client(engine, clock):
+    """A test client whose requests use the test database and the test clock."""
     TestingSession = sessionmaker(bind=engine)
 
     def get_test_db():
@@ -41,8 +54,10 @@ def client(engine):
         finally:
             db.close()
 
-    # Every endpoint that asks for get_db now gets the test database instead.
+    # Every endpoint that asks for get_db now gets the test database instead,
+    # and every endpoint that asks for today gets the test clock's date.
     app.dependency_overrides[get_db] = get_test_db
+    app.dependency_overrides[today] = lambda: clock.today
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()

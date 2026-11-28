@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
 from app.models import PAYMENT_METHODS
 
@@ -165,5 +165,97 @@ class TransactionRead(BaseModel):
     note: str | None
     tax_tag: str | None
     receipt_path: str | None
+    # Which recurring payment added this one. None for one-off payments.
+    recurring_payment_id: int | None
     created_at: datetime
     updated_at: datetime
+
+
+Frequency = Literal["weekly", "monthly", "yearly"]
+
+
+class RecurringPaymentCreate(BaseModel):
+    """What setting up a recurring payment accepts."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    type: Literal["income", "expense"]
+    name: str = Field(min_length=1, max_length=100)
+    amount_minor: int = Field(strict=True, gt=0, le=1_000_000_000_000)
+    currency: Literal["INR", "EUR"]  # required: the app never assumes a currency
+    category_id: int | None = None
+    merchant: str | None = Field(default=None, max_length=100)
+    payment_method: PaymentMethod | None = None
+    frequency: Frequency
+    start_date: date  # the first payment to add
+    end_date: date | None = None  # no payments after this, if set
+
+    @field_validator("merchant")
+    @classmethod
+    def blank_means_none(cls, value: str | None) -> str | None:
+        return value or None
+
+    @model_validator(mode="after")
+    def end_not_before_start(self) -> "RecurringPaymentCreate":
+        if self.end_date is not None and self.end_date < self.start_date:
+            raise ValueError("The end date can't be before the start date")
+        return self
+
+
+class RecurringPaymentUpdate(BaseModel):
+    """What can be changed later. To change how often it repeats, cancel it and make a new one."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    name: str = Field(min_length=1, max_length=100)
+    amount_minor: int = Field(strict=True, gt=0, le=1_000_000_000_000)
+    category_id: int | None = None
+    merchant: str | None = Field(default=None, max_length=100)
+    payment_method: PaymentMethod | None = None
+    end_date: date | None = None
+
+    @field_validator("merchant")
+    @classmethod
+    def blank_means_none(cls, value: str | None) -> str | None:
+        return value or None
+
+
+class RecurringPaymentRead(BaseModel):
+    """What the API returns about a recurring payment."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    type: str
+    name: str
+    amount_minor: int
+    currency: str
+    category: CategoryBrief | None
+    merchant: str | None
+    payment_method: str | None
+    frequency: str
+    start_date: date
+    end_date: date | None
+    next_due_date: date
+    status: str
+    monthly_cost_minor: int  # average per month, for example a yearly Rs 3,500 is Rs 291.67
+    yearly_cost_minor: int  # exact
+
+
+class SubscriptionKind(BaseModel):
+    """One kind of subscription (its category), for example Video streaming."""
+
+    kind: str
+    count: int
+    monthly_minor: int
+    yearly_minor: int
+
+
+class SubscriptionSummary(BaseModel):
+    """What your active subscriptions cost, in one currency. INR and EUR are never added together."""
+
+    currency: str
+    count: int
+    monthly_minor: int
+    yearly_minor: int
+    kinds: list[SubscriptionKind]

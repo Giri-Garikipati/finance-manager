@@ -15,6 +15,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
+from app.schedule import monthly_cost, yearly_cost
 
 
 def utc_now() -> datetime:
@@ -105,6 +106,10 @@ class Transaction(Base):
         # The database itself refuses bad rows, even if a bug lets them past the API.
         CheckConstraint("amount_minor > 0", name="amount_minor_positive"),
         CheckConstraint("type IN ('income', 'expense')", name="type_income_or_expense"),
+        # A recurring payment can add only one payment per date, even if two requests
+        # catch up at the same moment. (Empty values don't clash, so one-off payments
+        # are never affected.)
+        UniqueConstraint("recurring_payment_id", "transaction_date"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -131,6 +136,11 @@ class Transaction(Base):
     # needs no migration, but stay empty in version 1.
     tax_tag: Mapped[str | None] = mapped_column(String(50))
     receipt_path: Mapped[str | None] = mapped_column(String(500))
+    # Which recurring payment added this one automatically. Empty for one-off payments,
+    # and emptied (not deleted) if the recurring payment is deleted.
+    recurring_payment_id: Mapped[int | None] = mapped_column(
+        ForeignKey("recurring_payments.id", ondelete="SET NULL")
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now, onupdate=utc_now
@@ -143,3 +153,50 @@ class Transaction(Base):
     @property
     def tag_names(self) -> list[str]:
         return [tag.name for tag in self.tags]
+
+
+class RecurringPayment(Base):
+    """A payment that repeats, like Netflix every month.
+
+    It is a template: the app adds a real payment (a Transaction) each time one is due.
+    """
+
+    __tablename__ = "recurring_payments"
+    __table_args__ = (
+        CheckConstraint("amount_minor > 0", name="amount_minor_positive"),
+        CheckConstraint("type IN ('income', 'expense')", name="type_income_or_expense"),
+        CheckConstraint("frequency IN ('weekly', 'monthly', 'yearly')", name="frequency_known"),
+        CheckConstraint("status IN ('active', 'paused', 'cancelled')", name="status_known"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    # What each added payment will look like:
+    type: Mapped[str] = mapped_column(String(7))
+    name: Mapped[str] = mapped_column(String(100))
+    amount_minor: Mapped[int] = mapped_column(BigInteger)
+    currency: Mapped[str] = mapped_column(String(3))
+    category_id: Mapped[int | None] = mapped_column(
+        ForeignKey("categories.id", ondelete="SET NULL"), index=True
+    )
+    merchant: Mapped[str | None] = mapped_column(String(100))
+    payment_method: Mapped[str | None] = mapped_column(String(20))
+    # The schedule:
+    frequency: Mapped[str] = mapped_column(String(7))  # "weekly", "monthly" or "yearly"
+    start_date: Mapped[date] = mapped_column(Date)  # the first payment; its day is the "anchor day"
+    end_date: Mapped[date | None] = mapped_column(Date)  # no payments after this, if set
+    # The next payment the app should add. Moving this forward each time a payment
+    # is added is what stops the same payment from being added twice.
+    next_due_date: Mapped[date] = mapped_column(Date)
+    status: Mapped[str] = mapped_column(String(9), default="active")  # "active", "paused" or "cancelled"
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+    category: Mapped[Optional[Category]] = relationship()
+
+    @property
+    def yearly_cost_minor(self) -> int:
+        return yearly_cost(self.amount_minor, self.frequency)
+
+    @property
+    def monthly_cost_minor(self) -> int:
+        return monthly_cost(self.amount_minor, self.frequency)

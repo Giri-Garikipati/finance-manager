@@ -20,6 +20,24 @@ def get_own_category(db: Session, user: User, category_id: int) -> Category:
     return category
 
 
+def check_category_choice(db: Session, user: User, category_id: int | None, payment_type: str) -> None:
+    """A payment or recurring payment may only use one of the user's own categories, of the same type.
+
+    Answers 422 (bad data in the request), not 404, because the problem is a value
+    in the body, not the address of the request.
+    """
+    if category_id is None:
+        return  # no category: "Uncategorised"
+    category = db.scalar(select(Category).where(Category.id == category_id, Category.user_id == user.id))
+    if category is None:
+        raise HTTPException(status_code=422, detail="Category not found")
+    if category.type != payment_type:
+        raise HTTPException(
+            status_code=422,
+            detail=f"This payment is {payment_type}, but the category is for {category.type}",
+        )
+
+
 def name_taken(db: Session, user: User, parent_id: int | None, name: str, ignore_id: int | None = None) -> bool:
     """Is this name already used by another category at the same level?
 
