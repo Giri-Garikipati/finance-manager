@@ -8,25 +8,30 @@ os.environ["JWT_SECRET_KEY"] = "test-only-secret-key-0123456789abcdef"
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
-from sqlalchemy import create_engine  # noqa: E402
 from sqlalchemy.orm import sessionmaker  # noqa: E402
 
-from app.database import Base, get_db  # noqa: E402
+from app.database import Base, get_db, make_engine  # noqa: E402
 from app.main import app  # noqa: E402
+
+TEST_PASSWORD = "correct-horse-42"
 
 
 @pytest.fixture
-def client(tmp_path):
-    """A test client whose requests use a brand-new, empty database file.
+def engine(tmp_path):
+    """A brand-new, empty database file for one test.
 
     pytest gives each test its own temporary folder (tmp_path), so tests
     can't affect each other or your real data.
     """
-    engine = create_engine(
-        f"sqlite:///{tmp_path / 'test.db'}",
-        connect_args={"check_same_thread": False},
-    )
+    engine = make_engine(f"sqlite:///{tmp_path / 'test.db'}")
     Base.metadata.create_all(engine)
+    yield engine
+    engine.dispose()
+
+
+@pytest.fixture
+def client(engine):
+    """A test client whose requests use the test database."""
     TestingSession = sessionmaker(bind=engine)
 
     def get_test_db():
@@ -41,4 +46,22 @@ def client(tmp_path):
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
-    engine.dispose()
+
+
+def log_in_as(client, email):
+    """Sign up a fake user, log them in, and return their Authorization header."""
+    client.post("/auth/signup", json={"email": email, "password": TEST_PASSWORD})
+    login = client.post("/auth/login", data={"username": email, "password": TEST_PASSWORD})
+    return {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+
+@pytest.fixture
+def asha(client):
+    """Headers for a logged-in fake user, Asha."""
+    return log_in_as(client, "asha.verma@example.com")
+
+
+@pytest.fixture
+def ravi(client):
+    """Headers for a second logged-in fake user, Ravi."""
+    return log_in_as(client, "ravi.kumar@example.com")

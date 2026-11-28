@@ -50,7 +50,7 @@ python -m pytest
 
 1. [x] Project skeleton and a `/health` endpoint
 2. [x] Users, sign-up and JWT login
-3. [ ] Transactions: create, list, edit, delete
+3. [x] Transactions: create, list, edit, delete
 4. [ ] Bank statement CSV import with validation and duplicate detection
 5. [ ] Auto-categorisation rules
 6. [ ] Dashboard API: spend by category, monthly trend, income vs expenses, savings rate
