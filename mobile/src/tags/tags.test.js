@@ -105,3 +105,12 @@ test("deleting a tag removes it from payments and keeps the payments", async () 
   expect(await tagsOf(db, id)).toEqual(["friends"]);
   expect((await db.getFirstAsync("SELECT COUNT(*) AS n FROM payments")).n).toBe(1);
 });
+
+test("the same tag in different capitals on two payments is one tag, not two", async () => {
+  const db = await newDatabase();
+
+  await setPaymentTags(db, await addPaymentRow(db), cleanTagNames(["Friends"]));
+  await setPaymentTags(db, await addPaymentRow(db, "Movie tickets"), cleanTagNames(["FRIENDS"]));
+
+  expect(await listTags(db)).toEqual([{ id: expect.any(Number), name: "friends", payment_count: 2 }]);
+});
