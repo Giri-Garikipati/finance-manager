@@ -94,3 +94,10 @@ export function monthLabel(month) {
   const [year, monthNumber] = month.split("-").map(Number);
   return `${FULL_MONTH_NAMES[monthNumber - 1]} ${year}`;
 }
+
+/** A moment shown with the time, in the phone's own time zone: "29 Nov 2026, 4:12 pm". */
+export function dateTimeLabel(date) {
+  const hours = date.getHours();
+  const clock = `${hours % 12 === 0 ? 12 : hours % 12}:${twoDigits(date.getMinutes())} ${hours < 12 ? "am" : "pm"}`;
+  return `${date.getDate()} ${MONTH_NAMES[date.getMonth()]} ${date.getFullYear()}, ${clock}`;
+}

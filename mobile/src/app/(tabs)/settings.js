@@ -1,19 +1,21 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useRouter } from "expo-router";
-import { Pressable, StyleSheet, Text, View } from "react-native";
-import ComingSoon from "../../components/ComingSoon";
+import { useState } from "react";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import BackupCard from "../../backup/BackupCard";
 import TestDataCard from "../../payments/TestDataCard";
 import { colours, radius, space } from "../../theme";
 
 export default function SettingsScreen() {
   const router = useRouter();
+  // Goes up by one after a restore. TestDataCard's `key` changes with it, which makes React
+  // build that card afresh, so it counts the restored payments.
+  const [restores, setRestores] = useState(0);
 
   return (
-    <ComingSoon
-      step={6}
-      title="Backups and settings"
-      description="Export a password-protected backup file to move your data to a new phone, and import it there."
-    >
+    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+      <BackupCard onRestored={() => setRestores(restores + 1)} />
+
       {/* The lists you can change yourself. */}
       <View style={styles.card}>
         <Text style={styles.cardTitle}>Your lists</Text>
@@ -38,8 +40,8 @@ export default function SettingsScreen() {
       </View>
 
       {/* __DEV__ is true only in the preview, so this card never appears on your phone. */}
-      {__DEV__ && <TestDataCard />}
-    </ComingSoon>
+      {__DEV__ && <TestDataCard key={restores} />}
+    </ScrollView>
   );
 }
 
@@ -62,6 +64,8 @@ function ListLink({ icon, title, hint, onPress }) {
 }
 
 const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colours.ground },
+  content: { padding: space.lg, gap: space.md },
   card: {
     backgroundColor: colours.surface,
     borderRadius: radius,

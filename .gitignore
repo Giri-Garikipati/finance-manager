@@ -4,6 +4,11 @@
 # Real bank statements stay on this laptop only
 data/private/
 
+# Backup files from the app hold all your payments: never in git.
+# (Only the fake sample in mobile/test-files is kept.)
+*.fmbackup
+!mobile/test-files/sample-backup.fmbackup
+
 # Local SQLite databases (they will hold real data)
 *.db
 *.sqlite
