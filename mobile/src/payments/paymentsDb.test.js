@@ -35,7 +35,14 @@ const swiggy = {
 };
 
 // What getPayment and listPayments add for a payment with no category and no method.
-const noNames = { category_name: null, category_type: null, category_parent_name: null, method_name: null, tags: [] };
+const noNames = {
+  category_name: null,
+  category_type: null,
+  category_parent_name: null,
+  method_name: null,
+  recurring_payment_id: null,
+  tags: [],
+};
 
 test("a saved payment comes back exactly as it was saved", async () => {
   const db = await newDatabase();
@@ -73,10 +80,11 @@ test("deleting all payments empties the table", async () => {
 test("every sample payment passes the database's own rules", async () => {
   const db = await newDatabase();
 
-  const added = await loadSamplePayments(db, TODAY);
+  const { payments } = await loadSamplePayments(db, TODAY);
 
-  expect(added).toBe(samplePayments(TODAY).length);
-  expect(await countPayments(db)).toBe(added);
+  expect(await countPayments(db)).toBe(payments);
+  // The one-off samples, plus the past payments the sample recurring payments added.
+  expect(payments).toBeGreaterThan(samplePayments(TODAY).length);
 });
 
 test("sample payments cover about three months up to today, never the future", () => {
@@ -392,4 +400,15 @@ test("sample payments get their tags", async () => {
   const rows = await listPayments(db, { month: "2026-11" });
   expect(rows.find((payment) => payment.note === "Biryani with roommates").tags).toEqual(["friends"]);
   expect(rows.find((payment) => payment.name === "Movie tickets").tags).toEqual(["friends", "weekend"]);
+});
+test("sample recurring payments add their past payments, marked as repeating", async () => {
+  const db = await newDatabase();
+  await loadSamplePayments(db, TODAY);
+
+  const netflix = await db.getAllAsync(
+    "SELECT payment_date, recurring_payment_id FROM payments WHERE name = 'Netflix' ORDER BY payment_date"
+  );
+  expect(netflix.map((payment) => payment.payment_date)).toEqual(["2026-09-05", "2026-10-05", "2026-11-05"]);
+  expect(netflix.every((payment) => payment.recurring_payment_id !== null)).toBe(true);
+  expect((await listPayments(db, { month: "2026-11", search: "netflix" }))[0].recurring_payment_id).not.toBeNull();
 });

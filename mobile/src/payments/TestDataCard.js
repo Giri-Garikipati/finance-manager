@@ -4,9 +4,14 @@ import { useCallback, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import Button from "../components/Button";
 import { todayKey } from "../dates";
+import { countRecurring, deleteAllRecurring } from "../recurring/recurringDb";
 import { colours, radius, space } from "../theme";
 import { countPayments, deleteAllPayments } from "./paymentsDb";
 import { loadSamplePayments } from "./samplePayments";
+
+function plural(count, one, many) {
+  return `${count} ${count === 1 ? one : many}`;
+}
 
 /**
  * Buttons for trying the app in the preview: load fake payments, or delete everything.
@@ -15,11 +20,13 @@ import { loadSamplePayments } from "./samplePayments";
 export default function TestDataCard() {
   const db = useSQLiteContext();
   const [count, setCount] = useState(null);
+  const [recurringCount, setRecurringCount] = useState(0);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [message, setMessage] = useState("");
 
   const refresh = useCallback(async () => {
     setCount(await countPayments(db));
+    setRecurringCount(await countRecurring(db));
   }, [db]);
 
   // Count again every time Settings comes into view, for example after adding a payment.
@@ -30,15 +37,17 @@ export default function TestDataCard() {
   );
 
   async function loadSamples() {
-    const added = await loadSamplePayments(db, todayKey());
-    setMessage(`Added ${added} sample payments.`);
+    const { payments, recurring } = await loadSamplePayments(db, todayKey());
+    setMessage(`Added ${plural(payments, "payment", "payments")} and ${plural(recurring, "repeating one", "repeating ones")}.`);
     await refresh();
   }
 
+  // Deletes the recurring payments too, so loading the samples again doesn't double them.
   async function deleteAll() {
     await deleteAllPayments(db);
+    await deleteAllRecurring(db);
     setConfirmingDelete(false);
-    setMessage("All payments deleted.");
+    setMessage("All payments and repeating payments deleted.");
     await refresh();
   }
 
@@ -46,12 +55,16 @@ export default function TestDataCard() {
     <View style={styles.card}>
       <Text style={styles.title}>Test data (preview only)</Text>
       <Text style={styles.body}>
-        {count === null ? "Counting…" : `${count} ${count === 1 ? "payment" : "payments"} saved in this preview.`}
+        {count === null
+          ? "Counting…"
+          : `${plural(count, "payment", "payments")} and ${plural(recurringCount, "repeating payment", "repeating payments")} saved in this preview.`}
       </Text>
 
       {confirmingDelete ? (
         <View style={styles.confirm}>
-          <Text style={styles.body}>Delete all {count} payments? This can’t be undone.</Text>
+          <Text style={styles.body}>
+            Delete all {plural(count, "payment", "payments")} and {plural(recurringCount, "repeating payment", "repeating payments")}? This can’t be undone.
+          </Text>
           <View style={styles.row}>
             <Button label="Delete all" onPress={deleteAll} colour={colours.bad} />
             <Button label="Keep them" onPress={() => setConfirmingDelete(false)} outline />
@@ -60,7 +73,7 @@ export default function TestDataCard() {
       ) : (
         <View style={styles.row}>
           <Button label="Load sample payments" onPress={loadSamples} colour={colours.accent} />
-          <Button label="Delete all" onPress={() => setConfirmingDelete(true)} outline disabled={!count} />
+          <Button label="Delete all" onPress={() => setConfirmingDelete(true)} outline disabled={!count && !recurringCount} />
         </View>
       )}
 

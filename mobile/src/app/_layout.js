@@ -2,17 +2,20 @@ import { Stack } from "expo-router";
 import { SQLiteProvider } from "expo-sqlite";
 import { StatusBar } from "expo-status-bar";
 import { DATABASE_NAME, initDatabase } from "../db/database";
+import CatchUpOnReturn from "../recurring/CatchUpOnReturn";
 import { colours } from "../theme";
 
 // The frame around the whole app.
-// - SQLiteProvider opens the database and brings it up to date (initDatabase) before any
-//   screen appears.
+// - SQLiteProvider opens the database, brings it up to date and adds the payments recurring
+//   payments owe (initDatabase) before any screen appears.
+// - CatchUpOnReturn does that catch-up again whenever you come back to the app.
 // - The Stack holds screens like a pile of cards: the tabs at the bottom, and screens such
 //   as "change a payment" slid in on top, with a back arrow to return.
 
 export default function RootLayout() {
   return (
     <SQLiteProvider databaseName={DATABASE_NAME} onInit={initDatabase}>
+      <CatchUpOnReturn />
       <StatusBar style="dark" />
       <Stack
         screenOptions={{

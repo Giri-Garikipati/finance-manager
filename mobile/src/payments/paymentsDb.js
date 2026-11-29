@@ -27,7 +27,7 @@ const SELECT_PAYMENTS = `
   SELECT p.id, p.type, p.name, p.amount_minor, p.currency, p.payment_date, p.note,
          p.category_id, c.name AS category_name, c.type AS category_type,
          parent.name AS category_parent_name,
-         p.payment_method_id, m.name AS method_name,
+         p.payment_method_id, m.name AS method_name, p.recurring_payment_id,
          (SELECT group_concat(t.name, char(31))
           FROM payment_tags pt JOIN tags t ON t.id = pt.tag_id
           WHERE pt.payment_id = p.id) AS tag_list

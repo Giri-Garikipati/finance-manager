@@ -1,13 +1,16 @@
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { formatMoney } from "../money";
 import { colours, space } from "../theme";
 
 /**
  * One payment in the history: name on the left with its category (and note, if any)
- * below it, and the amount on the right.
+ * below it, and the amount on the right. A payment added by a recurring payment (say,
+ * this month's Netflix) gets a small repeat symbol.
  */
 export default function PaymentRow({ payment, onPress }) {
   const income = payment.type === "income";
+  const repeats = payment.recurring_payment_id != null;
   const amount = formatMoney(payment.amount_minor, payment.currency);
   // Just the category's own name here ("Food delivery"), to keep the row short.
   const tags = (payment.tags ?? []).map((tag) => `#${tag}`).join(" ");
@@ -20,7 +23,7 @@ export default function PaymentRow({ payment, onPress }) {
       onPress={onPress}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
       accessibilityRole="button"
-      accessibilityLabel={`${payment.name}, ${income ? "received" : "spent"} ${amount}`}
+      accessibilityLabel={`${payment.name}, ${income ? "received" : "spent"} ${amount}${repeats ? ", repeating" : ""}`}
       accessibilityHint="Opens it to change or delete"
     >
       <View style={styles.text}>
@@ -31,6 +34,7 @@ export default function PaymentRow({ payment, onPress }) {
           {details}
         </Text>
       </View>
+      {repeats && <Ionicons name="repeat" size={16} color={colours.muted} />}
       <Text style={[styles.amount, income && styles.income]}>
         {income ? "+" : ""}
         {amount}

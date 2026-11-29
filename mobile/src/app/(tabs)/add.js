@@ -2,9 +2,11 @@ import { useSQLiteContext } from "expo-sqlite";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 import Toast from "../../components/Toast";
+import { todayKey } from "../../dates";
 import { formatMoney } from "../../money";
 import PaymentForm from "../../payments/PaymentForm";
 import { addPayment } from "../../payments/paymentsDb";
+import { addRecurring } from "../../recurring/recurringDb";
 
 // The Add tab: the payment form, plus a "Saved" banner after each payment.
 export default function AddScreen() {
@@ -13,18 +15,32 @@ export default function AddScreen() {
   const [formKey, setFormKey] = useState(0);
   const [toast, setToast] = useState(null);
 
-  // Hide the banner 2.5 seconds after it appears.
+  // Hide the banner 3 seconds after it appears.
   useEffect(() => {
     if (!toast) return;
-    const timer = setTimeout(() => setToast(null), 2500);
+    const timer = setTimeout(() => setToast(null), 3000);
     return () => clearTimeout(timer);
   }, [toast]);
 
-  async function save(payment) {
+  // `frequency` is null for a one-off payment, or "weekly", "monthly" or "yearly".
+  async function save(payment, frequency) {
     try {
-      await addPayment(db, payment);
       const amount = formatMoney(payment.amount_minor, payment.currency);
-      setToast({ id: Date.now(), tone: "good", message: `Saved ${amount} · ${payment.name}` });
+      let message;
+      if (frequency) {
+        // A recurring payment: save the template, and add the payments due so far.
+        const { added } = await addRecurring(
+          db,
+          { ...payment, frequency, start_date: payment.payment_date, end_date: null },
+          todayKey()
+        );
+        message = `Saved ${payment.name} · ${amount} ${frequency}`;
+        if (added > 1) message += ` · ${added} payments added so far`;
+      } else {
+        await addPayment(db, payment);
+        message = `Saved ${amount} · ${payment.name}`;
+      }
+      setToast({ id: Date.now(), tone: "good", message });
       setFormKey((key) => key + 1);
     } catch (error) {
       console.error(error);
@@ -34,7 +50,7 @@ export default function AddScreen() {
 
   return (
     <View style={{ flex: 1 }}>
-      <PaymentForm key={formKey} onSave={save} />
+      <PaymentForm key={formKey} onSave={save} allowRepeat />
       {toast && <Toast key={toast.id} message={toast.message} tone={toast.tone} />}
     </View>
   );

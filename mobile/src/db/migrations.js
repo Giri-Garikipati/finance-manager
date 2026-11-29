@@ -96,4 +96,40 @@ export const MIGRATIONS = [
       CREATE INDEX payment_tags_by_tag ON payment_tags (tag_id);
     `,
   },
+  {
+    version: 5,
+    description: "Recurring payments (subscriptions, rent, pocket money...)",
+    sql: `
+      -- A template, like "Netflix, Rs 199, every month from 5 Nov". The app adds a normal
+      -- payment from it each time one is due.
+      CREATE TABLE recurring_payments (
+        id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+        -- What each added payment will look like:
+        type               TEXT    NOT NULL CHECK (type IN ('income', 'expense')),
+        name               TEXT    NOT NULL CHECK (length(trim(name)) > 0),
+        amount_minor       INTEGER NOT NULL CHECK (typeof(amount_minor) = 'integer' AND amount_minor > 0),
+        currency           TEXT    NOT NULL CHECK (length(currency) = 3),
+        category_id        INTEGER REFERENCES categories (id) ON DELETE SET NULL,
+        payment_method_id  INTEGER REFERENCES payment_methods (id) ON DELETE SET NULL,
+        note               TEXT,
+        -- The schedule. The start date's day ("anchor day") keeps monthly payments on the
+        -- 31st where the month has one.
+        frequency          TEXT    NOT NULL CHECK (frequency IN ('weekly', 'monthly', 'yearly')),
+        start_date         TEXT    NOT NULL CHECK (date(start_date) IS start_date),
+        end_date           TEXT    CHECK (end_date IS NULL OR (date(end_date) IS end_date AND end_date >= start_date)),
+        -- The next payment to add. Moving it forward each time a payment is added is what
+        -- stops the same payment from being added twice.
+        next_due_date      TEXT    NOT NULL CHECK (date(next_due_date) IS next_due_date),
+        status             TEXT    NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'paused', 'cancelled')),
+        created_at         TEXT    NOT NULL DEFAULT (datetime('now'))
+      );
+
+      -- Which recurring payment added a payment (empty for one-off payments). If the
+      -- recurring payment is deleted, its payments are kept and this is emptied.
+      ALTER TABLE payments ADD COLUMN recurring_payment_id INTEGER REFERENCES recurring_payments (id) ON DELETE SET NULL;
+      -- A second safety net: one recurring payment can add only one payment per date.
+      -- (Empty values never clash, so one-off payments aren't affected.)
+      CREATE UNIQUE INDEX payments_one_per_due_date ON payments (recurring_payment_id, payment_date);
+    `,
+  },
 ];

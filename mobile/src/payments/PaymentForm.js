@@ -11,6 +11,7 @@ import Segmented from "../components/Segmented";
 import { todayKey } from "../dates";
 import { listMethods } from "../methods/methodsDb";
 import { currencySymbol, DEFAULT_CURRENCY, toAmountText } from "../money";
+import { validateRecurring } from "../recurring/validateRecurring";
 import { cleanTagName, TAG_NAME_MAX, TAGS_PER_PAYMENT_MAX } from "../tags/tagRules";
 import { listTags } from "../tags/tagsDb";
 import { colours, radius, space } from "../theme";
@@ -21,18 +22,31 @@ const TYPES = [
   { value: "income", label: "Income", colour: colours.good },
 ];
 
+// "Once" is a normal payment; the others set up a recurring payment.
+const REPEATS = [
+  { value: "once", label: "Once", colour: colours.muted },
+  { value: "weekly", label: "Weekly", colour: colours.accent },
+  { value: "monthly", label: "Monthly", colour: colours.accent },
+  { value: "yearly", label: "Yearly", colour: colours.accent },
+];
+const REPEAT_UNITS = { weekly: "week", monthly: "month", yearly: "year" };
+
 /**
  * The payment form. It checks what was typed (validatePayment) and, if everything is
  * right, hands the finished payment to `onSave`. Saving it is the screen's job, so the
  * same form adds a new payment (Add tab) and changes an existing one (payment/[id]).
  *
- * payment:   a saved payment to start from, when changing one; empty for a new one
- * saveLabel: the button's text; "Save expense" / "Save income" if not given
- * children:  anything to show below the button (the Delete button when changing one)
+ * payment:     a saved payment to start from, when changing one; empty for a new one
+ * saveLabel:   the button's text; "Save expense" / "Save income" if not given
+ * allowRepeat: shows "Repeats: Once / Weekly / Monthly / Yearly" (only when adding)
+ * children:    anything to show below the button (the Delete button when changing one)
+ *
+ * onSave is called with (payment, frequency): frequency is null for a one-off payment.
  */
-export default function PaymentForm({ payment, onSave, saveLabel, children }) {
+export default function PaymentForm({ payment, onSave, saveLabel, allowRepeat = false, children }) {
   const db = useSQLiteContext();
   const today = todayKey();
+  const [repeat, setRepeat] = useState("once"); // "once", "weekly", "monthly" or "yearly"
   const [form, setForm] = useState(() =>
     payment
       ? {
@@ -127,16 +141,20 @@ export default function PaymentForm({ payment, onSave, saveLabel, children }) {
   }
 
   async function save() {
-    // A tag typed but not added yet still counts, so it isn't lost.
-    const tags = newTag.trim() === "" ? form.tags : [...form.tags, newTag];
+    // A tag typed but not added yet still counts, so it isn't lost. A repeating payment
+    // has no tags (they aren't kept on recurring payments yet).
+    const tags = repeat !== "once" ? [] : newTag.trim() === "" ? form.tags : [...form.tags, newTag];
     const result = validatePayment({ ...form, tags });
-    if (result.errors) {
-      setErrors(result.errors);
+    const schedule = repeat === "once" ? {} : validateRecurring({ frequency: repeat, startDate: form.date }, today);
+    const allErrors = { ...result.errors, ...schedule.errors };
+    if (Object.keys(allErrors).length > 0) {
+      setErrors(allErrors);
       return;
     }
     setSaving(true);
     try {
-      await onSave(result.payment);
+      // The screen gets the payment, and how often it repeats (null for a one-off).
+      await onSave(result.payment, repeat === "once" ? null : repeat);
     } finally {
       setSaving(false);
     }
@@ -219,41 +237,63 @@ export default function PaymentForm({ payment, onSave, saveLabel, children }) {
         )}
       </Field>
 
-      <Field label="Tags (optional)" error={errors.tags}>
-        {/* The tags already used, plus new ones added to this payment. */}
-        <ChoiceChips
-          options={[...new Set([...knownTags.map((tag) => tag.name), ...form.tags])].map((name) => ({
-            id: name,
-            label: name,
-          }))}
-          selectedIds={form.tags}
-          onToggle={toggleTag}
-        />
-        <View style={[styles.box, styles.tagRow]}>
-          <TextInput
-            style={[styles.input, styles.tagInput]}
-            value={newTag}
-            onChangeText={(text) => {
-              setNewTag(text);
-              setErrors((current) => ({ ...current, tags: undefined }));
-            }}
-            placeholder="New tag, e.g. friends"
-            placeholderTextColor={colours.placeholder}
-            autoCapitalize="none"
-            autoCorrect={false}
-            maxLength={TAG_NAME_MAX}
-            onSubmitEditing={addTypedTag}
-            returnKeyType="done"
-            accessibilityLabel="New tag"
+      {/* Tags aren't kept on repeating payments yet, so the field hides while repeating. */}
+      {repeat === "once" && (
+        <Field label="Tags (optional)" error={errors.tags}>
+          {/* The tags already used, plus new ones added to this payment. */}
+          <ChoiceChips
+            options={[...new Set([...knownTags.map((tag) => tag.name), ...form.tags])].map((name) => ({
+              id: name,
+              label: name,
+            }))}
+            selectedIds={form.tags}
+            onToggle={toggleTag}
           />
-          <Pressable onPress={addTypedTag} style={styles.tagAdd} accessibilityRole="button" accessibilityLabel="Add tag">
-            <Ionicons name="add" size={18} color={colours.accent} />
-            <Text style={styles.tagAddText}>Add</Text>
-          </Pressable>
-        </View>
-      </Field>
+          <View style={[styles.box, styles.tagRow]}>
+            <TextInput
+              style={[styles.input, styles.tagInput]}
+              value={newTag}
+              onChangeText={(text) => {
+                setNewTag(text);
+                setErrors((current) => ({ ...current, tags: undefined }));
+              }}
+              placeholder="New tag, e.g. friends"
+              placeholderTextColor={colours.placeholder}
+              autoCapitalize="none"
+              autoCorrect={false}
+              maxLength={TAG_NAME_MAX}
+              onSubmitEditing={addTypedTag}
+              returnKeyType="done"
+              accessibilityLabel="New tag"
+            />
+            <Pressable onPress={addTypedTag} style={styles.tagAdd} accessibilityRole="button" accessibilityLabel="Add tag">
+              <Ionicons name="add" size={18} color={colours.accent} />
+              <Text style={styles.tagAddText}>Add</Text>
+            </Pressable>
+          </View>
+        </Field>
+      )}
 
-      <Field label="Date" error={errors.date}>
+      {allowRepeat && (
+        <Field label="Repeats" error={errors.frequency}>
+          <Segmented
+            options={REPEATS}
+            value={repeat}
+            onChange={(value) => {
+              setRepeat(value);
+              setErrors((current) => ({ ...current, frequency: undefined, date: undefined }));
+            }}
+          />
+          {repeat !== "once" && (
+            <Text style={styles.label}>
+              Then every {REPEAT_UNITS[repeat]}. Due payments are added by themselves. You’ll find it on the
+              Subscriptions tab.
+            </Text>
+          )}
+        </Field>
+      )}
+
+      <Field label={repeat === "once" ? "Date" : "First payment on"} error={errors.date}>
         <DateStepper value={form.date} today={today} onChange={(date) => update("date", date)} />
       </Field>
 

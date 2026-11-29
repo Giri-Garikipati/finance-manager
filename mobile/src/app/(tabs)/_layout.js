@@ -29,6 +29,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="index" options={{ title: "Home", tabBarIcon: icon("home-outline") }} />
       <Tabs.Screen name="payments" options={{ title: "Payments", tabBarIcon: icon("list-outline") }} />
       <Tabs.Screen name="add" options={{ title: "Add", tabBarIcon: icon("add-circle-outline") }} />
+      <Tabs.Screen name="subscriptions" options={{ title: "Subscriptions", tabBarIcon: icon("repeat-outline") }} />
       <Tabs.Screen name="settings" options={{ title: "Settings", tabBarIcon: icon("settings-outline") }} />
     </Tabs>
   );

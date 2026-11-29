@@ -280,3 +280,77 @@ test("the same tag can't be added to one payment twice", async () => {
     db.runAsync("INSERT INTO payment_tags (payment_id, tag_id) VALUES (?, ?)", [paymentId, tagId])
   ).rejects.toThrow();
 });
+// --- Change 5: recurring payments ---
+
+function netflix(changes = {}) {
+  return {
+    type: "expense", name: "Netflix", amount_minor: 19900, currency: "INR",
+    frequency: "monthly", start_date: "2026-11-05", next_due_date: "2026-11-05", ...changes,
+  };
+}
+
+async function insertRecurring(db, recurring) {
+  const columns = Object.keys(recurring);
+  const sql = `INSERT INTO recurring_payments (${columns.join(", ")}) VALUES (${columns.map(() => "?").join(", ")})`;
+  return db.runAsync(sql, Object.values(recurring));
+}
+
+test("upgrading from version 4 keeps every payment, none of them recurring", async () => {
+  const db = await openMemoryDatabase();
+  await migrate(db, MIGRATIONS.slice(0, 4)); // a phone still on version 4
+  await insertPayment(db, taco());
+
+  await migrate(db);
+
+  expect(await db.getFirstAsync("SELECT name, recurring_payment_id FROM payments")).toEqual({
+    name: "Taco",
+    recurring_payment_id: null,
+  });
+});
+
+test("a new recurring payment starts active", async () => {
+  const db = await openMemoryDatabase();
+  await migrate(db);
+
+  await insertRecurring(db, netflix());
+
+  expect((await db.getFirstAsync("SELECT status FROM recurring_payments")).status).toBe("active");
+});
+
+test.each([
+  ["a frequency it doesn't know", { frequency: "daily" }],
+  ["a status it doesn't know", { status: "stopped" }],
+  ["an end date before the start date", { end_date: "2026-11-01" }],
+  ["a start date that doesn't exist", { start_date: "2026-02-30" }],
+  ["an amount that isn't whole paise", { amount_minor: 199.5 }],
+])("the database refuses a recurring payment with %s", async (_, changes) => {
+  const db = await openMemoryDatabase();
+  await migrate(db);
+
+  await expect(insertRecurring(db, netflix(changes))).rejects.toThrow();
+});
+
+test("one recurring payment can add only one payment per date, while one-off payments never clash", async () => {
+  const db = await openMemoryDatabase();
+  await migrate(db);
+  const { lastInsertRowId: id } = await insertRecurring(db, netflix());
+  await insertPayment(db, taco({ recurring_payment_id: id, payment_date: "2026-11-05" }));
+
+  await expect(insertPayment(db, taco({ recurring_payment_id: id, payment_date: "2026-11-05" }))).rejects.toThrow();
+  await insertPayment(db, taco({ payment_date: "2026-11-05" }));
+  await insertPayment(db, taco({ payment_date: "2026-11-05" }));
+});
+
+test("deleting a recurring payment keeps the payments it added", async () => {
+  const db = await openMemoryDatabase();
+  await migrate(db);
+  const { lastInsertRowId: id } = await insertRecurring(db, netflix());
+  await insertPayment(db, taco({ name: "Netflix", recurring_payment_id: id }));
+
+  await db.runAsync("DELETE FROM recurring_payments WHERE id = ?", [id]);
+
+  expect(await db.getFirstAsync("SELECT name, recurring_payment_id FROM payments")).toEqual({
+    name: "Netflix",
+    recurring_payment_id: null,
+  });
+});
