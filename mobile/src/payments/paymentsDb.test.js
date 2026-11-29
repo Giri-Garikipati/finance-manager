@@ -8,6 +8,7 @@ import {
   deletePayment,
   getPayment,
   listPayments,
+  NO_METHOD,
   UNCATEGORISED,
   updatePayment,
 } from "./paymentsDb";
@@ -29,10 +30,11 @@ const swiggy = {
   payment_date: "2026-11-27",
   note: null,
   category_id: null,
+  payment_method_id: null,
 };
 
-// What getPayment and listPayments add for a payment with no category.
-const noCategory = { category_name: null, category_type: null, category_parent_name: null };
+// What getPayment and listPayments add for a payment with no category and no method.
+const noNames = { category_name: null, category_type: null, category_parent_name: null, method_name: null };
 
 test("a saved payment comes back exactly as it was saved", async () => {
   const db = await newDatabase();
@@ -40,7 +42,7 @@ test("a saved payment comes back exactly as it was saved", async () => {
   const id = await addPayment(db, swiggy);
 
   const saved = await db.getFirstAsync(
-    "SELECT type, name, amount_minor, currency, payment_date, note, category_id FROM payments WHERE id = ?",
+    "SELECT type, name, amount_minor, currency, payment_date, note, category_id, payment_method_id FROM payments WHERE id = ?",
     [id]
   );
   expect(saved).toEqual(swiggy);
@@ -163,7 +165,7 @@ test("one payment can be fetched by its id; a missing one gives null", async () 
   const db = await newDatabase();
   const id = await addPayment(db, swiggy);
 
-  expect(await getPayment(db, id)).toEqual({ id, ...swiggy, ...noCategory });
+  expect(await getPayment(db, id)).toEqual({ id, ...swiggy, ...noNames });
   expect(await getPayment(db, id + 100)).toBeNull();
 });
 
@@ -177,7 +179,7 @@ test("changing a payment updates it and its last-changed time, and nothing else"
   const changed = await updatePayment(db, id, { ...swiggy, name: "Zomato order", amount_minor: 31500, note: "Late" });
 
   expect(changed).toBe(true);
-  expect(await getPayment(db, id)).toEqual({ id, ...swiggy, ...noCategory, name: "Zomato order", amount_minor: 31500, note: "Late" });
+  expect(await getPayment(db, id)).toEqual({ id, ...swiggy, ...noNames, name: "Zomato order", amount_minor: 31500, note: "Late" });
   const times = await db.getAllAsync("SELECT id, updated_at FROM payments ORDER BY id");
   expect(times[0].updated_at > "2020-01-01 00:00:00").toBe(true);
   expect(times[1]).toEqual({ id: otherId, updated_at: "2020-01-01 00:00:00" });
@@ -235,7 +237,7 @@ test("a category can be changed, or removed (Uncategorised)", async () => {
   expect((await getPayment(db, id)).category_name).toBe("Restaurants");
 
   await updatePayment(db, id, { ...swiggy, category_id: null });
-  expect(await getPayment(db, id)).toMatchObject(noCategory);
+  expect(await getPayment(db, id)).toMatchObject(noNames);
 });
 
 test("filtering by a main category includes its sub-categories; a sub-category shows only itself", async () => {
@@ -283,4 +285,47 @@ test("every sample payment's category type matches the payment", async () => {
     "SELECT COUNT(*) AS n FROM payments p JOIN categories c ON c.id = p.category_id WHERE c.type <> p.type"
   );
   expect(mismatched.n).toBe(0);
+});
+// --- Payment methods on payments ---
+
+async function methodId(db, name) {
+  return (await db.getFirstAsync("SELECT id FROM payment_methods WHERE name = ?", [name])).id;
+}
+
+test("a payment's method is saved, changed and removed, and comes back with its name", async () => {
+  const db = await newDatabase();
+  const upi = await methodId(db, "UPI");
+
+  const id = await addPayment(db, { ...swiggy, payment_method_id: upi });
+  expect(await getPayment(db, id)).toMatchObject({ payment_method_id: upi, method_name: "UPI" });
+
+  await updatePayment(db, id, { ...swiggy, payment_method_id: await methodId(db, "Cash") });
+  expect((await getPayment(db, id)).method_name).toBe("Cash");
+
+  await updatePayment(db, id, { ...swiggy, payment_method_id: null });
+  expect(await getPayment(db, id)).toMatchObject({ payment_method_id: null, method_name: null });
+});
+
+test("filtering by method, or by no method, works together with the other filters", async () => {
+  const db = await newDatabase();
+  const upi = await methodId(db, "UPI");
+  const delivery = (await db.getFirstAsync("SELECT id FROM categories WHERE name = 'Food delivery'")).id;
+  await addPayment(db, { ...swiggy, name: "Swiggy by UPI", category_id: delivery, payment_method_id: upi });
+  await addPayment(db, { ...swiggy, name: "Swiggy by cash", category_id: delivery, payment_method_id: await methodId(db, "Cash") });
+  await addPayment(db, { ...swiggy, name: "Metro by UPI", payment_method_id: upi });
+  await addPayment(db, { ...swiggy, name: "Photocopies" });
+
+  expect(await names(db, { month: "2026-11", methodId: upi })).toEqual(["Metro by UPI", "Swiggy by UPI"]);
+  expect(await names(db, { month: "2026-11", methodId: NO_METHOD })).toEqual(["Photocopies"]);
+  expect(await names(db, { month: "2026-11", methodId: upi, categoryId: delivery })).toEqual(["Swiggy by UPI"]);
+});
+
+test("sample payments get their methods, and one has none", async () => {
+  const db = await newDatabase();
+  await loadSamplePayments(db, TODAY);
+
+  const swiggyOrder = (await listPayments(db, { month: "2026-11" })).find((payment) => payment.name === "Swiggy order");
+  expect(swiggyOrder.method_name).toBe("UPI");
+  const withoutMethod = await db.getAllAsync("SELECT DISTINCT name FROM payments WHERE payment_method_id IS NULL");
+  expect(withoutMethod).toEqual([{ name: "Photocopies and print-outs" }]);
 });

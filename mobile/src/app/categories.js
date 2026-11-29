@@ -62,7 +62,7 @@ export default function CategoriesScreen() {
                   style={styles.mainButton}
                   onPress={() => setOpenId(open ? null : main.id)}
                   accessibilityRole="button"
-                  accessibilityState={{ expanded: open }}
+                  aria-expanded={open}
                 >
                   <Ionicons name={open ? "chevron-down" : "chevron-forward"} size={18} color={colours.muted} />
                   <View style={styles.text}>

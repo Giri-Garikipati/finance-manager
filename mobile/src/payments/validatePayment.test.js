@@ -27,8 +27,13 @@ test("a filled-in form becomes a payment ready to save", () => {
       payment_date: "2026-11-27",
       note: null,
       category_id: null, // Uncategorised
+      payment_method_id: null, // no method picked
     },
   });
+});
+
+test("the picked payment method is saved by its id", () => {
+  expect(validatePayment(form({ methodId: 2 })).payment.payment_method_id).toBe(2);
 });
 
 test("the picked category is saved by its id", () => {

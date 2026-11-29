@@ -3,6 +3,7 @@
 // loads them (see the Settings screen).
 import { listCategories } from "../categories/categoriesDb";
 import { addDays } from "../dates";
+import { listMethods } from "../methods/methodsDb";
 import { addPayment } from "./paymentsDb";
 
 // [days ago, type, name, amount in paise, note]. 24950 paise = Rs 249.50.
@@ -93,9 +94,36 @@ const SAMPLE_CATEGORIES = {
   "Freelance website project": ["Income", "Freelance"],
 };
 
+// How each sample was paid. "Photocopies and print-outs" has none, to show a payment
+// without a method.
+const SAMPLE_METHODS = {
+  "Chai and samosa": "Cash",
+  "Swiggy order": "UPI",
+  "Zomato order": "UPI",
+  "Blinkit groceries": "UPI",
+  "Hostel mess fee": "Bank transfer",
+  "Metro card recharge": "UPI",
+  "Uber to college": "UPI",
+  "Rapido ride": "Cash",
+  "Mobile recharge": "UPI",
+  "Electricity bill share": "UPI",
+  "Spotify": "Debit card",
+  "Netflix": "Debit card",
+  "Amazon - phone case": "Pay later",
+  "Amazon - earphones": "Debit card",
+  "Movie tickets": "UPI",
+  "Gym membership": "UPI",
+  "Books - DBMS textbook": "Cash",
+  "Haircut": "Cash",
+  "Pocket money from home": "Bank transfer",
+  "Tutoring payment": "UPI",
+  "Freelance website project": "Bank transfer",
+};
+
 /**
  * The sample payments, dated backwards from `today` so they always look recent.
- * Each has `categoryPath` ([main, sub]) instead of an id, because ids differ per phone.
+ * Each has `categoryPath` ([main, sub]) and `methodName` instead of ids, because ids
+ * differ per phone.
  */
 export function samplePayments(today) {
   return SAMPLES.map(([daysAgo, type, name, amountMinor, note]) => ({
@@ -106,24 +134,30 @@ export function samplePayments(today) {
     payment_date: addDays(today, -daysAgo),
     note,
     categoryPath: SAMPLE_CATEGORIES[name] ?? null,
+    methodName: SAMPLE_METHODS[name] ?? null,
   }));
 }
 
 /**
  * Saves all sample payments at once (all or nothing). Returns how many were added.
- * A sample whose category was renamed or deleted is saved as Uncategorised.
+ * A sample whose category or method was renamed or deleted is saved without it.
  */
 export async function loadSamplePayments(db, today) {
-  const ids = new Map();
+  const categoryIds = new Map();
   for (const category of await listCategories(db)) {
-    ids.set(`${category.parent_name ?? category.name}/${category.parent_name ? category.name : ""}`, category.id);
+    categoryIds.set(`${category.parent_name ?? category.name}/${category.parent_name ? category.name : ""}`, category.id);
   }
+  const methodIds = new Map((await listMethods(db)).map((method) => [method.name, method.id]));
 
   const payments = samplePayments(today);
   await db.withTransactionAsync(async () => {
-    for (const { categoryPath, ...payment } of payments) {
-      const key = categoryPath ? `${categoryPath[0]}/${categoryPath[1] ?? ""}` : null;
-      await addPayment(db, { ...payment, category_id: ids.get(key) ?? null });
+    for (const { categoryPath, methodName, ...payment } of payments) {
+      const categoryKey = categoryPath ? `${categoryPath[0]}/${categoryPath[1] ?? ""}` : null;
+      await addPayment(db, {
+        ...payment,
+        category_id: categoryIds.get(categoryKey) ?? null,
+        payment_method_id: methodIds.get(methodName) ?? null,
+      });
     }
   });
   return payments.length;

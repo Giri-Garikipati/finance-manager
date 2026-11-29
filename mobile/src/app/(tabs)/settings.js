@@ -14,26 +14,44 @@ export default function SettingsScreen() {
       title="Backups and settings"
       description="Export a password-protected backup file to move your data to a new phone, and import it there."
     >
-      {/* The lists you can change yourself. Payment methods and tags join this card next. */}
+      {/* The lists you can change yourself. Tags join this card next. */}
       <View style={styles.card}>
         <Text style={styles.cardTitle}>Your lists</Text>
-        <Pressable
-          style={({ pressed }) => [styles.link, pressed && styles.pressed]}
+        <ListLink
+          icon="folder-open-outline"
+          title="Categories"
+          hint="Add, rename or delete categories and sub-categories"
           onPress={() => router.push("/categories")}
-          accessibilityRole="button"
-        >
-          <Ionicons name="pricetags-outline" size={20} color={colours.accent} />
-          <View style={styles.text}>
-            <Text style={styles.linkTitle}>Categories</Text>
-            <Text style={styles.linkHint}>Add, rename or delete categories and sub-categories</Text>
-          </View>
-          <Ionicons name="chevron-forward" size={20} color={colours.muted} />
-        </Pressable>
+        />
+        <ListLink
+          icon="card-outline"
+          title="Payment methods"
+          hint="Cash, UPI, cards… add your own"
+          onPress={() => router.push("/payment-methods")}
+        />
       </View>
 
       {/* __DEV__ is true only in the preview, so this card never appears on your phone. */}
       {__DEV__ && <TestDataCard />}
     </ComingSoon>
+  );
+}
+
+/** One row in "Your lists", opening that list's screen. */
+function ListLink({ icon, title, hint, onPress }) {
+  return (
+    <Pressable
+      style={({ pressed }) => [styles.link, pressed && styles.pressed]}
+      onPress={onPress}
+      accessibilityRole="button"
+    >
+      <Ionicons name={icon} size={20} color={colours.accent} />
+      <View style={styles.text}>
+        <Text style={styles.linkTitle}>{title}</Text>
+        <Text style={styles.linkHint}>{hint}</Text>
+      </View>
+      <Ionicons name="chevron-forward" size={20} color={colours.muted} />
+    </Pressable>
   );
 }
 
@@ -46,7 +64,15 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   cardTitle: { fontSize: 17, fontWeight: "700", color: colours.ink, padding: space.lg, paddingBottom: space.sm },
-  link: { flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.md },
+  link: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.md,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.md,
+    borderTopWidth: 1,
+    borderTopColor: colours.line,
+  },
   pressed: { backgroundColor: colours.ground },
   text: { flex: 1, minWidth: 0 },
   linkTitle: { fontSize: 16, fontWeight: "600", color: colours.ink },

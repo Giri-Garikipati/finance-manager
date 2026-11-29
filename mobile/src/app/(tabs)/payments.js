@@ -7,16 +7,18 @@ import Animated, { FadeIn, FadeOut, LinearTransition } from "react-native-reanim
 import CategoryPicker from "../../categories/CategoryPicker";
 import { categoryLabel } from "../../categories/tree";
 import FilterChip from "../../components/FilterChip";
+import ListPicker from "../../components/ListPicker";
 import MonthSwitcher from "../../components/MonthSwitcher";
 import { dayLabel, monthLabel, monthOf, todayKey } from "../../dates";
+import { listMethods } from "../../methods/methodsDb";
 import { DEFAULT_CURRENCY, formatMoney } from "../../money";
 import { groupByDay, totals } from "../../payments/history";
 import PaymentRow from "../../payments/PaymentRow";
-import { listPayments, UNCATEGORISED } from "../../payments/paymentsDb";
+import { listPayments, NO_METHOD, UNCATEGORISED } from "../../payments/paymentsDb";
 import { colours, radius, space } from "../../theme";
 
 // The Payments tab: one month of payments, grouped by day, with totals, a search box and
-// a category filter.
+// filters for category and payment method.
 export default function PaymentsScreen() {
   const db = useSQLiteContext();
   const router = useRouter();
@@ -27,21 +29,29 @@ export default function PaymentsScreen() {
   // null for all categories, or { id, label }; id is UNCATEGORISED for payments without one.
   const [category, setCategory] = useState(null);
   const [pickingCategory, setPickingCategory] = useState(false);
+  // null for all payment methods, or { id, label }; id is NO_METHOD for payments without one.
+  const [method, setMethod] = useState(null);
+  const [methodChoices, setMethodChoices] = useState(null); // the methods, while their list is open
   const [payments, setPayments] = useState(null); // null until the first answer arrives
 
   // Ask the database whenever this tab comes into view (for example, back from changing a
-  // payment) and whenever the month, search or filter changes. If you type quickly, an older
-  // answer that arrives late is ignored ("current" becomes false when a newer ask starts).
+  // payment) and whenever the month, search or a filter changes. If you type quickly, an
+  // older answer that arrives late is ignored ("current" becomes false when a newer ask starts).
   useFocusEffect(
     useCallback(() => {
       let current = true;
-      listPayments(db, { month, search, categoryId: category ? category.id : null }).then((rows) => {
+      listPayments(db, {
+        month,
+        search,
+        categoryId: category ? category.id : null,
+        methodId: method ? method.id : null,
+      }).then((rows) => {
         if (current) setPayments(rows);
       });
       return () => {
         current = false;
       };
-    }, [db, month, search, category])
+    }, [db, month, search, category, method])
   );
 
   function pickCategory(choice) {
@@ -49,12 +59,25 @@ export default function PaymentsScreen() {
     setPickingCategory(false);
   }
 
+  async function openMethods() {
+    setMethodChoices(await listMethods(db));
+  }
+
+  function pickMethod(choice) {
+    setMethod(choice);
+    setMethodChoices(null);
+  }
+
   const list = payments ?? [];
   const searching = search.trim() !== "";
   // With no payments there are no totals; show 0 in the usual currency instead.
   const monthTotals = list.length > 0 ? totals(list) : [{ currency: DEFAULT_CURRENCY, spent: 0, received: 0 }];
-  // Says which filters the totals follow, like: matching “swig” · in Food & dining
-  const filters = [searching && `matching “${search.trim()}”`, category && `in ${category.label}`].filter(Boolean);
+  // Says which filters the totals follow, like: matching “swig” · in Food & dining · by UPI
+  const filters = [
+    searching && `matching “${search.trim()}”`,
+    category && `in ${category.label}`,
+    method && (method.id === NO_METHOD ? "with no payment method" : `by ${method.label}`),
+  ].filter(Boolean);
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
@@ -102,7 +125,33 @@ export default function PaymentsScreen() {
           onPress={() => setPickingCategory(true)}
           onClear={() => setCategory(null)}
         />
+        <FilterChip
+          label={method ? method.label : "Method"}
+          active={!!method}
+          onPress={openMethods}
+          onClear={() => setMethod(null)}
+        />
       </View>
+      <ListPicker
+        visible={methodChoices !== null}
+        title="Show payments made by"
+        options={[
+          { key: "all", label: "All payment methods", selected: !method, onPress: () => pickMethod(null) },
+          {
+            key: "none",
+            label: "No payment method",
+            selected: method?.id === NO_METHOD,
+            onPress: () => pickMethod({ id: NO_METHOD, label: "No method" }),
+          },
+          ...(methodChoices ?? []).map((choice) => ({
+            key: String(choice.id),
+            label: choice.name,
+            selected: method?.id === choice.id,
+            onPress: () => pickMethod({ id: choice.id, label: choice.name }),
+          })),
+        ]}
+        onClose={() => setMethodChoices(null)}
+      />
       <CategoryPicker
         visible={pickingCategory}
         title="Show payments in"

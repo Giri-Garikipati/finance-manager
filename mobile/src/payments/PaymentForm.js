@@ -1,9 +1,13 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useState } from "react";
+import { useFocusEffect } from "expo-router";
+import { useSQLiteContext } from "expo-sqlite";
+import { useCallback, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import CategoryPicker from "../categories/CategoryPicker";
 import { categoryLabel } from "../categories/tree";
+import ChoiceChips from "../components/ChoiceChips";
 import DateStepper from "../components/DateStepper";
+import { listMethods } from "../methods/methodsDb";
 import Segmented from "../components/Segmented";
 import { todayKey } from "../dates";
 import { currencySymbol, DEFAULT_CURRENCY, toAmountText } from "../money";
@@ -25,6 +29,7 @@ const TYPES = [
  * children:  anything to show below the button (the Delete button when changing one)
  */
 export default function PaymentForm({ payment, onSave, saveLabel, children }) {
+  const db = useSQLiteContext();
   const today = todayKey();
   const [form, setForm] = useState(() =>
     payment
@@ -43,12 +48,31 @@ export default function PaymentForm({ payment, onSave, saveLabel, children }) {
                 parent_name: payment.category_parent_name,
               }
             : null,
+          methodId: payment.payment_method_id,
         }
-      : { type: "expense", amount: "", name: "", date: today, note: "", currency: DEFAULT_CURRENCY, category: null }
+      : {
+          type: "expense",
+          amount: "",
+          name: "",
+          date: today,
+          note: "",
+          currency: DEFAULT_CURRENCY,
+          category: null,
+          methodId: null,
+        }
   );
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const [pickingCategory, setPickingCategory] = useState(false);
+  const [methods, setMethods] = useState([]);
+
+  // Read the payment methods each time the screen comes into view, so one just added
+  // in Settings is there.
+  useFocusEffect(
+    useCallback(() => {
+      listMethods(db).then(setMethods);
+    }, [db])
+  );
 
   function update(field, value) {
     setForm((current) => ({ ...current, [field]: value }));
@@ -148,6 +172,19 @@ export default function PaymentForm({ payment, onSave, saveLabel, children }) {
           onPick={pickCategory}
           onClose={() => setPickingCategory(false)}
         />
+      </Field>
+
+      <Field label="Payment method (optional)">
+        {methods.length > 0 ? (
+          <ChoiceChips
+            options={methods.map((method) => ({ id: method.id, label: method.name }))}
+            selectedIds={form.methodId ? [form.methodId] : []}
+            // Tapping the picked method again unpicks it.
+            onToggle={(id) => update("methodId", form.methodId === id ? null : id)}
+          />
+        ) : (
+          <Text style={styles.label}>No payment methods yet. Add them in Settings.</Text>
+        )}
       </Field>
 
       <Field label="Date" error={errors.date}>

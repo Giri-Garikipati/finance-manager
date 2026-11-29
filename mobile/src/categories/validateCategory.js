@@ -1,5 +1,6 @@
 // The rules for a category's name, the same as the Python back end's
 // (backend/app/schemas.py and routers/categories.py).
+import { checkName } from "../checkName";
 
 export const CATEGORY_NAME_MAX = 50;
 
@@ -13,17 +14,5 @@ export const CATEGORY_NAME_MAX = 50;
  * Returns { name } (cleaned up) or { error } in plain words.
  */
 export function checkCategoryName(name, siblings, ignoreId = null) {
-  const clean = (name ?? "").trim();
-  if (clean === "") {
-    return { error: "Give it a name." };
-  }
-  if (clean.length > CATEGORY_NAME_MAX) {
-    return { error: `Use at most ${CATEGORY_NAME_MAX} characters.` };
-  }
-  const lower = clean.toLocaleLowerCase();
-  const taken = siblings.some((other) => other.id !== ignoreId && other.name.toLocaleLowerCase() === lower);
-  if (taken) {
-    return { error: `“${clean}” is already in this list.` };
-  }
-  return { name: clean };
+  return checkName(name, siblings, { max: CATEGORY_NAME_MAX, ignoreId });
 }

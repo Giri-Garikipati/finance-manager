@@ -1,4 +1,5 @@
 import { addStarterCategories } from "../categories/starterCategories";
+import { addStarterMethods } from "../methods/starterMethods";
 
 // Every change ever made to the phone's database, in order.
 //
@@ -56,5 +57,22 @@ export const MIGRATIONS = [
       CREATE INDEX payments_by_category ON payments (category_id);
     `,
     run: addStarterCategories, // the 17 + 93 starter categories
+  },
+  {
+    version: 3,
+    description: "Payment methods, and a method on each payment",
+    sql: `
+      CREATE TABLE payment_methods (
+        id    INTEGER PRIMARY KEY AUTOINCREMENT,
+        -- COLLATE NOCASE: "upi" and "UPI" count as the same name, so it can't be added twice.
+        name  TEXT    NOT NULL UNIQUE COLLATE NOCASE CHECK (length(trim(name)) BETWEEN 1 AND 30)
+      );
+
+      -- Existing payments get no method. If a method is deleted, its payments are kept
+      -- and simply have no method any more (SET NULL).
+      ALTER TABLE payments ADD COLUMN payment_method_id INTEGER REFERENCES payment_methods (id) ON DELETE SET NULL;
+      CREATE INDEX payments_by_method ON payments (payment_method_id);
+    `,
+    run: addStarterMethods, // Cash, UPI, Debit card...
   },
 ];

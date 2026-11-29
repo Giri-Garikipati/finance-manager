@@ -8,9 +8,10 @@ export const NOTE_MAX = 500;
 /**
  * Checks what was typed into the payment form.
  *
- * `form` holds the fields as typed: { type, amount, name, date, note, currency, category },
- * where amount is text like "249.50" and category is the picked category
- * ({ id, type, ... }) or null for Uncategorised.
+ * `form` holds the fields as typed: { type, amount, name, date, note, currency, category,
+ * methodId }, where amount is text like "249.50", category is the picked category
+ * ({ id, type, ... }) or null for Uncategorised, and methodId is the picked payment
+ * method's id or null.
  *
  * Returns { payment } ready to save (amount in whole paise, note null if empty),
  * or { errors } with a plain-words message for each field that's wrong.
@@ -65,6 +66,7 @@ export function validatePayment(form) {
       payment_date: form.date,
       note: note === "" ? null : note,
       category_id: category ? category.id : null,
+      payment_method_id: form.methodId ?? null,
     },
   };
 }

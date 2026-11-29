@@ -47,7 +47,7 @@ export default function Segmented({ options, value, onChange }) {
               onPress={() => onChange(option.value)}
               accessibilityRole="radio"
               accessibilityLabel={option.label}
-              accessibilityState={{ checked: picked }}
+              aria-checked={picked}
             >
               <Text style={[styles.label, picked && styles.labelPicked]}>{option.label}</Text>
             </Pressable>

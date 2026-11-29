@@ -10,7 +10,9 @@ export default function PaymentRow({ payment, onPress }) {
   const income = payment.type === "income";
   const amount = formatMoney(payment.amount_minor, payment.currency);
   // Just the category's own name here ("Food delivery"), to keep the row short.
-  const details = [payment.category_name ?? "Uncategorised", payment.note].filter(Boolean).join(" · ");
+  const details = [payment.category_name ?? "Uncategorised", payment.method_name, payment.note]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
     <Pressable

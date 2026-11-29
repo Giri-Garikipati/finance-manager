@@ -108,7 +108,7 @@ function Choice({ label, selected, onPress, main = false, sub = false }) {
       onPress={onPress}
       style={({ pressed }) => [styles.choice, sub && styles.sub, pressed && styles.pressed]}
       accessibilityRole="button"
-      accessibilityState={{ selected: !!selected }}
+      aria-selected={!!selected}
     >
       <Text style={[styles.choiceText, main && styles.mainText, selected && styles.selectedText]} numberOfLines={1}>
         {label}

@@ -168,3 +168,45 @@ test("a payment can't point at a category that doesn't exist", async () => {
 
   await expect(insertPayment(db, taco({ category_id: 9999 }))).rejects.toThrow();
 });
+// --- Change 3: payment methods ---
+
+test("the starter payment methods are added once", async () => {
+  const db = await openMemoryDatabase();
+  await migrate(db);
+
+  const names = (await db.getAllAsync("SELECT name FROM payment_methods ORDER BY id")).map((row) => row.name);
+  expect(names).toEqual(["Cash", "UPI", "Debit card", "Credit card", "Net banking", "Bank transfer", "Wallet", "Pay later"]);
+});
+
+test("upgrading from version 2 keeps every payment and its category, with no method yet", async () => {
+  const db = await openMemoryDatabase();
+  await migrate(db, MIGRATIONS.slice(0, 2)); // a phone still on version 2
+  const { id: streetFood } = await db.getFirstAsync("SELECT id FROM categories WHERE name = 'Street food'");
+  await insertPayment(db, taco({ category_id: streetFood }));
+
+  await migrate(db);
+
+  expect(await db.getFirstAsync("SELECT name, category_id, payment_method_id FROM payments")).toEqual({
+    name: "Taco",
+    category_id: streetFood,
+    payment_method_id: null,
+  });
+});
+
+test("deleting a payment method keeps its payments, with no method", async () => {
+  const db = await openMemoryDatabase();
+  await migrate(db);
+  const { id: upi } = await db.getFirstAsync("SELECT id FROM payment_methods WHERE name = 'UPI'");
+  await insertPayment(db, taco({ payment_method_id: upi }));
+
+  await db.runAsync("DELETE FROM payment_methods WHERE id = ?", [upi]);
+
+  expect(await db.getFirstAsync("SELECT name, payment_method_id FROM payments")).toEqual({ name: "Taco", payment_method_id: null });
+});
+
+test("the database refuses the same method name twice, whatever the capital letters", async () => {
+  const db = await openMemoryDatabase();
+  await migrate(db);
+
+  await expect(db.runAsync("INSERT INTO payment_methods (name) VALUES ('upi')")).rejects.toThrow();
+});
