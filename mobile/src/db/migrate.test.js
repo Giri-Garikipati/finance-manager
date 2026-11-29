@@ -210,3 +210,9 @@ test("the database refuses the same method name twice, whatever the capital lett
 
   await expect(db.runAsync("INSERT INTO payment_methods (name) VALUES ('upi')")).rejects.toThrow();
 });
+test("a payment can't point at a payment method that doesn't exist", async () => {
+  const db = await openMemoryDatabase();
+  await migrate(db);
+
+  await expect(insertPayment(db, taco({ payment_method_id: 9999 }))).rejects.toThrow();
+});
