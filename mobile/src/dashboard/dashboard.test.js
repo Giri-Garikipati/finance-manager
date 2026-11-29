@@ -53,6 +53,7 @@ test("savings rate: the share of what came in that you kept", () => {
   expect(savingsRate(69000, 100000)).toBe(31);
   expect(savingsRate(120000, 100000)).toBe(-20); // spent more than came in
   expect(savingsRate(5000, 0)).toBeNull(); // no income this month
+  expect(savingsRate(100000, 100000)).toBe(0); // spent exactly what came in
 });
 
 // --- Grouping sub-categories into main ones ---
