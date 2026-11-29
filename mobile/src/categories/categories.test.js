@@ -2,7 +2,7 @@
 import { openMemoryDatabase } from "../db/memoryDatabase";
 import { migrate } from "../db/migrate";
 import { addCategory, deleteCategory, listCategories, renameCategory } from "./categoriesDb";
-import { categoryLabel, groupCategories, searchCategories } from "./tree";
+import { categoryLabel, groupCategories, searchCategories, sortByUse } from "./tree";
 import { CATEGORY_NAME_MAX, checkCategoryName } from "./validateCategory";
 
 async function newDatabase() {
@@ -188,4 +188,27 @@ test("searching categories finds main and sub-categories, ignoring capital lette
 
   expect(names).toEqual(["Transport › Flights", "Moving to Germany › Flights"]);
   expect(searchCategories(all, "  ")).toEqual([]);
+});
+
+test("most-used categories come first, counting their sub-categories; unused ones keep their order", async () => {
+  const db = await newDatabase();
+  const delivery = await idOf(db, "Food delivery", "Food & dining");
+  const metro = await idOf(db, "Metro & bus", "Transport");
+  const shopping = await idOf(db, "Shopping");
+  const add = (categoryId) =>
+    db.runAsync(
+      "INSERT INTO payments (type, name, amount_minor, currency, payment_date, category_id) VALUES ('expense', 'x', 100, 'INR', '2026-11-27', ?)",
+      [categoryId]
+    );
+  await add(shopping);
+  await add(shopping);
+  await add(shopping);
+  await add(metro);
+  await add(metro);
+  await add(delivery);
+
+  const names = sortByUse(groupCategories(await listCategories(db), "expense")).map((main) => main.name);
+
+  expect(names.slice(0, 5)).toEqual(["Shopping", "Transport", "Food & dining", "Housing", "Bills & utilities"]);
+  expect(names).toHaveLength(16);
 });

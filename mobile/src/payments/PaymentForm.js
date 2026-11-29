@@ -3,6 +3,8 @@ import { useFocusEffect } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
 import { useCallback, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { listCategories } from "../categories/categoriesDb";
+import CategoryChips from "../categories/CategoryChips";
 import CategoryPicker from "../categories/CategoryPicker";
 import { categoryLabel } from "../categories/tree";
 import ChoiceChips from "../components/ChoiceChips";
@@ -105,6 +107,7 @@ export default function PaymentForm({
   const [saving, setSaving] = useState(false);
   const [pickingCategory, setPickingCategory] = useState(false);
   const [methods, setMethods] = useState([]);
+  const [categories, setCategories] = useState([]); // every category, for the chips
   const [knownTags, setKnownTags] = useState([]); // every tag already used, to tap on
   const [newTag, setNewTag] = useState(""); // what's typed in the "new tag" box
 
@@ -113,6 +116,7 @@ export default function PaymentForm({
   useFocusEffect(
     useCallback(() => {
       listMethods(db).then(setMethods);
+      listCategories(db).then(setCategories);
       listTags(db).then(setKnownTags);
     }, [db])
   );
@@ -229,19 +233,15 @@ export default function PaymentForm({
         />
       </Field>
 
-      <Field label="Category" error={errors.category}>
-        <Pressable
-          style={[styles.box, styles.pickRow]}
-          onPress={() => setPickingCategory(true)}
-          accessibilityRole="button"
-          accessibilityLabel={`Category: ${categoryLabel(form.category)}`}
-          accessibilityHint="Opens the list of categories"
-        >
-          <Text style={[styles.pickText, !form.category && styles.pickTextEmpty]} numberOfLines={1}>
-            {categoryLabel(form.category)}
-          </Text>
-          <Ionicons name="chevron-forward" size={20} color={colours.muted} />
-        </Pressable>
+      <Field label={`Category: ${categoryLabel(form.category)}`} error={errors.category}>
+        {/* Every category as a chip, like the laptop design; the list with search is a tap away. */}
+        <CategoryChips
+          categories={categories}
+          type={form.type}
+          selected={form.category}
+          onPick={(category) => update("category", category)}
+          onSearch={() => setPickingCategory(true)}
+        />
         <CategoryPicker
           visible={pickingCategory}
           title={form.type === "income" ? "Income category" : "Spending category"}
@@ -414,13 +414,10 @@ const styles = StyleSheet.create({
   // wide by default, which at this font size is wider than a phone screen.
   amount: { flex: 1, minWidth: 0, fontSize: 36, fontWeight: "700", fontVariant: ["tabular-nums"] },
   note: { minHeight: 80, textAlignVertical: "top" },
-  pickRow: { flexDirection: "row", alignItems: "center", gap: space.sm, padding: space.md },
   tagRow: { flexDirection: "row", alignItems: "center", marginTop: space.xs },
   tagInput: { flex: 1, minWidth: 0 },
   tagAdd: { flexDirection: "row", alignItems: "center", gap: 2, paddingHorizontal: space.md, paddingVertical: space.md },
   tagAddText: { fontSize: 15, fontWeight: "600", color: colours.accent },
-  pickText: { flex: 1, fontSize: 16, color: colours.ink },
-  pickTextEmpty: { color: colours.placeholder },
   button: { borderRadius: radius, paddingVertical: space.lg, alignItems: "center" },
   pressed: { opacity: 0.8 },
   buttonText: { color: "#FFFFFF", fontSize: 17, fontWeight: "700" },

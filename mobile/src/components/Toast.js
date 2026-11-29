@@ -13,7 +13,7 @@ export default function Toast({ message, tone = "good" }) {
     <Animated.View
       entering={FadeInUp.duration(250)}
       exiting={FadeOutUp.duration(200)}
-      style={[styles.toast, tone === "bad" && styles.bad]}
+      style={[styles.toast, tone === "bad" && styles.bad, styles.passThrough]}
       accessibilityLiveRegion="polite"
       accessibilityRole="alert"
     >
@@ -38,5 +38,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
   },
   bad: { backgroundColor: colours.bad },
+  // Only a message: taps go through it to what's underneath (like the Expense/Income switch).
+  passThrough: { pointerEvents: "none" },
   text: { flex: 1, color: "#FFFFFF", fontSize: 15, fontWeight: "600" },
 });

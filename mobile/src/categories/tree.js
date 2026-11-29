@@ -29,6 +29,19 @@ export function groupCategories(categories, type) {
 }
 
 /**
+ * Main categories (from groupCategories) with the most-used first: by how many payments
+ * use the category or any of its sub-categories. Equal ones keep their usual order, so a
+ * new phone shows the starter list as it is.
+ */
+export function sortByUse(mains) {
+  const uses = (main) => main.payment_count + main.subs.reduce((sum, sub) => sum + sub.payment_count, 0);
+  return mains
+    .map((main, index) => ({ main, index, uses: uses(main) }))
+    .sort((a, b) => b.uses - a.uses || a.index - b.index)
+    .map((entry) => entry.main);
+}
+
+/**
  * The categories whose name contains `text` (capital letters don't matter), as a flat
  * list for the picker's search: a match in a main category's name or a sub-category's.
  */
