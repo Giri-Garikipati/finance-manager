@@ -150,3 +150,14 @@ test("the preview's test buttons can make the last backup old, or forget it, and
   await resetReminderForTesting(db, null);
   expect(await reminderFor(db, now)).toEqual({ kind: "never" });
 });
+
+test("a new limit applies straight away: a 20-day-old backup is fine at 1 month, due at 2 weeks", async () => {
+  const db = await newDatabase();
+  await addOnePayment(db);
+  await setLastBackup(db, daysAgo(20));
+  expect(await reminderFor(db, now)).toBeNull();
+
+  await setRemindAfterDays(db, 14);
+
+  expect(await reminderFor(db, now)).toEqual({ kind: "old", days: 20 });
+});
