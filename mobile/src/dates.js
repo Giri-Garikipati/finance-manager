@@ -77,6 +77,18 @@ export function monthDays(month) {
   return { first: `${month}-01`, last: `${month}-${twoDigits(lastDay)}` };
 }
 
+/** The `count` months ending with `month`, oldest first: ("2027-01", 3) -> ["2026-11", "2026-12", "2027-01"]. */
+export function monthsUpTo(month, count) {
+  const months = [];
+  for (let back = count - 1; back >= 0; back--) months.push(addMonths(month, -back));
+  return months;
+}
+
+/** "2026-11" -> "Nov". */
+export function shortMonthLabel(month) {
+  return MONTH_NAMES[Number(month.slice(5, 7)) - 1];
+}
+
 /** "2026-11" -> "November 2026". */
 export function monthLabel(month) {
   const [year, monthNumber] = month.split("-").map(Number);

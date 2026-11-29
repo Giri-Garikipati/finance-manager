@@ -1,9 +1,11 @@
 /** @jest-environment node */
 import { openMemoryDatabase } from "../db/memoryDatabase";
 import { migrate } from "../db/migrate";
+import { monthsUpTo } from "../dates";
 import { addPayment } from "../payments/paymentsDb";
-import { byCategory, currenciesIn, monthSummary } from "./dashboardDb";
-import { groupByMain, percent, savingsRate } from "./numbers";
+import { addRecurring, cancelRecurring } from "../recurring/recurringDb";
+import { byCategory, byMethod, byTag, currenciesIn, monthSummary, subscriptionsTrend, trend } from "./dashboardDb";
+import { compactMoney, groupByMain, percent, savingsRate } from "./numbers";
 
 async function newDatabase() {
   const db = await openMemoryDatabase();
@@ -181,4 +183,104 @@ test("income by category is counted separately from spending", async () => {
 
   expect(total).toBe(1500000);
   expect(mains.map((main) => main.name)).toEqual(["Income"]);
+});
+
+// --- Part B: trends, tags and methods ---
+
+test.each([
+  ["2027-01", 3, ["2026-11", "2026-12", "2027-01"]],
+  ["2026-11", 1, ["2026-11"]],
+])("the %i months up to %s", (month, count, months) => {
+  expect(monthsUpTo(month, count)).toEqual(months);
+});
+
+test("the trend has every month, oldest first, with empty months as 0", async () => {
+  const db = await newDatabase();
+  await addPayment(db, payment({ payment_date: "2026-09-10", amount_minor: 30000 }));
+  await addPayment(db, payment({ payment_date: "2026-11-10", amount_minor: 40000 }));
+  await addPayment(db, payment({ payment_date: "2026-11-30", type: "income", amount_minor: 100000 }));
+  await addPayment(db, payment({ payment_date: "2026-11-15", amount_minor: 999, currency: "EUR" }));
+  await addPayment(db, payment({ payment_date: "2026-08-31", amount_minor: 77777 })); // before the window
+
+  const months = await trend(db, "2026-11", "INR", 3);
+
+  expect(months).toEqual([
+    { month: "2026-09", spent: 30000, received: 0, saved: -30000, savingsRate: null },
+    { month: "2026-10", spent: 0, received: 0, saved: 0, savingsRate: null },
+    { month: "2026-11", spent: 40000, received: 100000, saved: 60000, savingsRate: 60 },
+  ]);
+});
+
+test("the trend crosses into a new year", async () => {
+  const db = await newDatabase();
+  await addPayment(db, payment({ payment_date: "2026-12-31", amount_minor: 100 }));
+  await addPayment(db, payment({ payment_date: "2027-01-01", amount_minor: 200 }));
+
+  const months = await trend(db, "2027-01", "INR", 2);
+
+  expect(months.map((m) => [m.month, m.spent])).toEqual([
+    ["2026-12", 100],
+    ["2027-01", 200],
+  ]);
+});
+
+test("subscriptions per month count only payments added by recurring payments, cancelled ones too", async () => {
+  const db = await newDatabase();
+  const netflix = await addRecurring(
+    db,
+    { type: "expense", name: "Netflix", amount_minor: 19900, currency: "INR", frequency: "monthly", start_date: "2026-09-05" },
+    "2026-11-29"
+  );
+  await cancelRecurring(db, netflix.id, "2026-11-29");
+  await addPayment(db, payment({ name: "Swiggy order", payment_date: "2026-10-10", amount_minor: 34800 })); // one-off
+
+  expect(await subscriptionsTrend(db, "2026-12", "INR", 4)).toEqual([
+    { month: "2026-09", total: 19900 },
+    { month: "2026-10", total: 19900 },
+    { month: "2026-11", total: 19900 },
+    { month: "2026-12", total: 0 }, // cancelled: nothing more
+  ]);
+});
+
+test("tags: a payment with two tags counts in both; shares are of all spending", async () => {
+  const db = await newDatabase();
+  await addPayment(db, payment({ amount_minor: 52000, tags: ["friends", "weekend"] }));
+  await addPayment(db, payment({ amount_minor: 34800, tags: ["friends"] }));
+  await addPayment(db, payment({ amount_minor: 13200 })); // no tags
+  await addPayment(db, payment({ type: "income", amount_minor: 99900, tags: ["friends"] })); // not spending
+
+  expect(await byTag(db, "2026-11", "INR")).toEqual([
+    { name: "friends", total: 86800, count: 2, share: 87 },
+    { name: "weekend", total: 52000, count: 1, share: 52 },
+  ]);
+});
+
+test("payment methods include Not recorded, and their shares add up to all spending", async () => {
+  const db = await newDatabase();
+  const upi = (await db.getFirstAsync("SELECT id FROM payment_methods WHERE name = 'UPI'")).id;
+  await addPayment(db, payment({ amount_minor: 30000, payment_method_id: upi }));
+  await addPayment(db, payment({ amount_minor: 10000, payment_method_id: upi }));
+  await addPayment(db, payment({ amount_minor: 10000 }));
+
+  expect(await byMethod(db, "2026-11", "INR")).toEqual([
+    { name: "UPI", total: 40000, count: 2, share: 80 },
+    { name: "Not recorded", total: 10000, count: 1, share: 20 },
+  ]);
+});
+
+test("a month with no spending has no tags or methods", async () => {
+  const db = await newDatabase();
+  expect(await byTag(db, "2026-11", "INR")).toEqual([]);
+  expect(await byMethod(db, "2026-11", "INR")).toEqual([]);
+});
+test.each([
+  [150000, "INR", "₹150k"],
+  [15000, "INR", "₹15k"],
+  [1500, "INR", "₹1.5k"],
+  [9999, "INR", "₹10k"], // labels round; the totals on screen never do
+  [800, "INR", "₹800"],
+  [0, "INR", "₹0"],
+  [2400, "EUR", "€2.4k"],
+])("the chart label for %i %s is %s", (amount, currency, label) => {
+  expect(compactMoney(amount, currency)).toBe(label);
 });

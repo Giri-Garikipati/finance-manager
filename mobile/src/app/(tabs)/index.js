@@ -6,8 +6,18 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import MonthSwitcher from "../../components/MonthSwitcher";
 import Segmented from "../../components/Segmented";
 import CategoryDonut from "../../dashboard/CategoryDonut";
-import { byCategory, currenciesIn, monthSummary } from "../../dashboard/dashboardDb";
-import { monthLabel, monthOf, todayKey } from "../../dates";
+import {
+  byCategory,
+  byMethod,
+  byTag,
+  currenciesIn,
+  monthSummary,
+  subscriptionsTrend,
+  trend,
+} from "../../dashboard/dashboardDb";
+import LabelBars from "../../dashboard/LabelBars";
+import MonthBars from "../../dashboard/MonthBars";
+import { monthLabel, monthOf, shortMonthLabel, todayKey } from "../../dates";
 import { DEFAULT_CURRENCY, formatMoney } from "../../money";
 import { UNCATEGORISED } from "../../payments/paymentsDb";
 import { listRecurring } from "../../recurring/recurringDb";
@@ -19,8 +29,16 @@ const TYPES = [
   { value: "income", label: "Income", colour: colours.good },
 ];
 
+// What the bars in the six-month charts show.
+const IN_AND_OUT = [
+  { key: "received", label: "Received", colour: colours.good },
+  { key: "spent", label: "Spent", colour: colours.accent },
+];
+const SUBSCRIPTIONS = [{ key: "total", label: "Subscriptions", colour: "#7C3AED" }];
+
 // The Home tab: the dashboard for one month. What came in and went out, how much you
-// kept, what subscriptions cost, and where the money went by category.
+// kept, what subscriptions cost, where the money went by category, tag and payment
+// method, and the six months up to the chosen one.
 export default function HomeScreen() {
   const db = useSQLiteContext();
   const router = useRouter();
@@ -36,11 +54,15 @@ export default function HomeScreen() {
     useCallback(() => {
       let current = true;
       async function load() {
-        const [used, summary, breakdown, recurring] = await Promise.all([
+        const [used, summary, breakdown, recurring, months, subscriptionMonths, tags, methods] = await Promise.all([
           currenciesIn(db, month),
           monthSummary(db, month, currency),
           byCategory(db, month, currency, type),
           listRecurring(db),
+          trend(db, month, currency),
+          subscriptionsTrend(db, month, currency),
+          byTag(db, month, currency),
+          byMethod(db, month, currency),
         ]);
         const subscriptions = summarise(recurring, "expense").find((group) => group.currency === currency);
         if (current) {
@@ -49,6 +71,10 @@ export default function HomeScreen() {
             summary,
             breakdown,
             subscriptionsMonthly: subscriptions ? subscriptions.monthly : 0,
+            months,
+            subscriptionMonths,
+            tags,
+            methods,
           });
         }
       }
@@ -124,6 +150,52 @@ export default function HomeScreen() {
           </Text>
         )}
       </View>
+
+      <View style={styles.card}>
+        <Text style={styles.title}>The last 6 months</Text>
+        <MonthBars months={data.months} series={IN_AND_OUT} currency={currency} />
+        <Text style={styles.label}>Savings rate</Text>
+        <View style={styles.rates}>
+          {data.months.map((one) => (
+            <View key={one.month} style={styles.rate}>
+              <Text style={styles.rateMonth}>{shortMonthLabel(one.month)}</Text>
+              <Text style={[styles.rateValue, one.savingsRate < 0 && { color: colours.bad }]}>
+                {one.savingsRate === null ? "—" : `${one.savingsRate}%`}
+              </Text>
+            </View>
+          ))}
+        </View>
+        <Text style={styles.hint}>“—” means nothing came in that month, so there’s no rate.</Text>
+      </View>
+
+      <View style={styles.card}>
+        <Text style={styles.title}>Subscriptions each month</Text>
+        <Text style={styles.hint}>What repeating payments actually charged, including ones you’ve since cancelled.</Text>
+        <MonthBars months={data.subscriptionMonths} series={SUBSCRIPTIONS} currency={currency} />
+      </View>
+
+      <View style={styles.card}>
+        <Text style={styles.title}>By tag</Text>
+        {data.tags.length > 0 ? (
+          <>
+            <LabelBars items={data.tags} currency={currency} colour="#0E7490" prefix="#" />
+            <Text style={styles.hint}>
+              A payment with two tags counts in both, so tags can add up to more than you spent.
+            </Text>
+          </>
+        ) : (
+          <Text style={styles.body}>No tagged spending in {monthLabel(month)}.</Text>
+        )}
+      </View>
+
+      <View style={styles.card}>
+        <Text style={styles.title}>By payment method</Text>
+        {data.methods.length > 0 ? (
+          <LabelBars items={data.methods} currency={currency} />
+        ) : (
+          <Text style={styles.body}>Nothing spent in {monthLabel(month)}.</Text>
+        )}
+      </View>
     </ScrollView>
   );
 }
@@ -166,4 +238,10 @@ const styles = StyleSheet.create({
   link: { flexDirection: "row", alignItems: "center", gap: space.sm, paddingTop: space.xs },
   pressed: { opacity: 0.7 },
   linkText: { flex: 1, fontSize: 15, fontWeight: "600", color: colours.accent },
+  label: { fontSize: 13, fontWeight: "600", color: colours.muted },
+  hint: { fontSize: 13, lineHeight: 18, color: colours.muted },
+  rates: { flexDirection: "row" },
+  rate: { flex: 1, alignItems: "center", gap: 2 },
+  rateMonth: { fontSize: 12, color: colours.muted },
+  rateValue: { fontSize: 14, fontWeight: "700", color: colours.ink, fontVariant: ["tabular-nums"] },
 });

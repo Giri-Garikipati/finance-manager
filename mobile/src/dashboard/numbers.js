@@ -1,6 +1,18 @@
 // The dashboard's maths, the same as the Python back end's (backend/app/months.py and
 // routers/dashboard.py). Plain functions with no database, so they're quick to test.
+import { currencySymbol } from "../money";
 import { roundDiv } from "../recurring/schedule";
+
+/**
+ * A short amount for a chart's side labels, from whole rupees (or euros): 15000 -> "₹15k",
+ * 1500 -> "₹1.5k", 800 -> "₹800". Only for labels; totals on screen use formatMoney.
+ */
+export function compactMoney(amount, currency) {
+  const symbol = currencySymbol(currency);
+  if (amount >= 10000) return `${symbol}${Math.round(amount / 1000)}k`;
+  if (amount >= 1000) return `${symbol}${Math.round(amount / 100) / 10}k`;
+  return `${symbol}${Math.round(amount)}`;
+}
 
 /**
  * `part` as a whole percent of `whole`, rounded to the nearest one, with whole numbers only.
