@@ -31,6 +31,7 @@ export default function RootLayout() {
         <Stack.Screen name="categories" options={{ title: "Categories", headerBackTitle: "Back" }} />
         <Stack.Screen name="payment-methods" options={{ title: "Payment methods", headerBackTitle: "Back" }} />
         <Stack.Screen name="tags" options={{ title: "Tags", headerBackTitle: "Back" }} />
+        <Stack.Screen name="recurring/[id]" options={{ title: "Repeating payment", headerBackTitle: "Back" }} />
       </Stack>
     </SQLiteProvider>
   );

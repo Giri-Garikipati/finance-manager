@@ -412,3 +412,15 @@ test("sample recurring payments add their past payments, marked as repeating", a
   expect(netflix.every((payment) => payment.recurring_payment_id !== null)).toBe(true);
   expect((await listPayments(db, { month: "2026-11", search: "netflix" }))[0].recurring_payment_id).not.toBeNull();
 });
+test("one sample recurring payment is paused and one is cancelled", async () => {
+  const db = await newDatabase();
+  await loadSamplePayments(db, TODAY);
+
+  const states = await db.getAllAsync(
+    "SELECT name, status FROM recurring_payments WHERE status <> 'active' ORDER BY name"
+  );
+  expect(states).toEqual([
+    { name: "Disney+ Hotstar", status: "cancelled" },
+    { name: "Gym membership", status: "paused" },
+  ]);
+});

@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { dayLabel } from "../dates";
 import { formatMoney } from "../money";
 import { colours, space } from "../theme";
@@ -14,12 +14,21 @@ export function scheduleText(item, today) {
   return `${FREQUENCY_LABELS[item.frequency]} · next: ${dayLabel(item.next_due_date, today)}`;
 }
 
-/** One recurring payment on the Subscriptions tab: name and schedule, and its price. */
-export default function RecurringRow({ item, today }) {
+/**
+ * One recurring payment on the Subscriptions tab: name and schedule, and its price.
+ * Tapping it opens its own screen (onPress).
+ */
+export default function RecurringRow({ item, today, onPress }) {
   const income = item.type === "income";
   const amount = formatMoney(item.amount_minor, item.currency);
   return (
-    <View style={styles.row} accessible accessibilityLabel={`${item.name}, ${amount} a ${UNITS[item.frequency]}, ${scheduleText(item, today)}`}>
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+      accessibilityRole="button"
+      accessibilityLabel={`${item.name}, ${amount} a ${UNITS[item.frequency]}, ${scheduleText(item, today)}`}
+      accessibilityHint="Opens it to change, pause or cancel"
+    >
       <View style={styles.text}>
         <Text style={styles.name} numberOfLines={1}>
           {item.name}
@@ -33,7 +42,7 @@ export default function RecurringRow({ item, today }) {
         {amount}
         <Text style={styles.unit}> /{UNITS[item.frequency]}</Text>
       </Text>
-    </View>
+    </Pressable>
   );
 }
 
@@ -46,6 +55,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
     backgroundColor: colours.surface,
   },
+  pressed: { backgroundColor: colours.ground },
   text: { flex: 1, minWidth: 0 },
   name: { fontSize: 16, fontWeight: "600", color: colours.ink },
   detail: { fontSize: 13, color: colours.muted, marginTop: 2 },

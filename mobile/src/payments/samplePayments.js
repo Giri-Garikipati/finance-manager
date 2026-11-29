@@ -4,7 +4,7 @@
 import { listCategories } from "../categories/categoriesDb";
 import { addDays } from "../dates";
 import { listMethods } from "../methods/methodsDb";
-import { addRecurring } from "../recurring/recurringDb";
+import { addRecurring, cancelRecurring, pauseRecurring } from "../recurring/recurringDb";
 import { addPayment } from "./paymentsDb";
 
 // [days ago, type, name, amount in paise, note, tags]. 24950 paise = Rs 249.50.
@@ -78,6 +78,7 @@ const SAMPLE_CATEGORIES = {
   "Google One storage": ["Subscriptions", "Cloud storage"],
   "Amazon Prime": ["Subscriptions", "Video streaming"],
   "Duolingo Super": ["Subscriptions", "Learning apps"],
+  "Disney+ Hotstar": ["Subscriptions", "Video streaming"],
 };
 
 // How each sample was paid. "Photocopies and print-outs" has none, to show a payment
@@ -107,21 +108,23 @@ const SAMPLE_METHODS = {
   "Google One storage": "Debit card",
   "Amazon Prime": "Debit card",
   "Duolingo Super": "Debit card",
+  "Disney+ Hotstar": "UPI",
 };
 
-// Payments that repeat: [name, type, amount in paise, how often, started how many days ago].
-// Loading them sets them up as recurring payments; the app then adds their past payments
-// itself, the same way it does for real ones.
+// Payments that repeat: [name, type, amount in paise, how often, started how many days ago,
+// and optionally "paused" or "cancelled" afterwards]. Loading them sets them up as recurring
+// payments; the app then adds their past payments itself, the same way it does for real ones.
 const SAMPLE_RECURRING = [
   ["Pocket money from home", "income", 1500000, "monthly", 91],
   ["Hostel mess fee", "expense", 450000, "monthly", 92],
   ["Netflix", "expense", 19900, "monthly", 85],
   ["Spotify", "expense", 11900, "monthly", 95],
-  ["Gym membership", "expense", 120000, "monthly", 80],
+  ["Gym membership", "expense", 120000, "monthly", 80, "paused"], // paused for exam month
   ["Mobile recharge", "expense", 29900, "monthly", 75],
   ["Google One storage", "expense", 13000, "monthly", 60],
   ["Amazon Prime", "expense", 149900, "yearly", 200],
   ["Duolingo Super", "expense", 399900, "yearly", 150], // learning German
+  ["Disney+ Hotstar", "expense", 29900, "monthly", 70, "cancelled"],
 ];
 
 /**
@@ -172,7 +175,7 @@ export async function loadSamplePayments(db, today) {
   }
 
   let added = payments.length;
-  for (const [name, type, amountMinor, frequency, daysAgo] of SAMPLE_RECURRING) {
+  for (const [name, type, amountMinor, frequency, daysAgo, endState] of SAMPLE_RECURRING) {
     const result = await addRecurring(
       db,
       {
@@ -189,6 +192,8 @@ export async function loadSamplePayments(db, today) {
       today
     );
     added += result.added;
+    if (endState === "paused") await pauseRecurring(db, result.id, today);
+    if (endState === "cancelled") await cancelRecurring(db, result.id, today);
   }
   return { payments: added, recurring: SAMPLE_RECURRING.length };
 }

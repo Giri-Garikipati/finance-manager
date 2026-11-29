@@ -7,11 +7,12 @@ import CategoryPicker from "../categories/CategoryPicker";
 import { categoryLabel } from "../categories/tree";
 import ChoiceChips from "../components/ChoiceChips";
 import DateStepper from "../components/DateStepper";
+import MonthSwitcher from "../components/MonthSwitcher";
 import Segmented from "../components/Segmented";
-import { todayKey } from "../dates";
+import { monthDays, monthOf, todayKey } from "../dates";
 import { listMethods } from "../methods/methodsDb";
 import { currencySymbol, DEFAULT_CURRENCY, toAmountText } from "../money";
-import { validateRecurring } from "../recurring/validateRecurring";
+import { checkEndDate, validateRecurring } from "../recurring/validateRecurring";
 import { cleanTagName, TAG_NAME_MAX, TAGS_PER_PAYMENT_MAX } from "../tags/tagRules";
 import { listTags } from "../tags/tagsDb";
 import { colours, radius, space } from "../theme";
@@ -31,41 +32,62 @@ const REPEATS = [
 ];
 const REPEAT_UNITS = { weekly: "week", monthly: "month", yearly: "year" };
 
+// When changing a recurring payment: does it go on for ever, or stop after a month?
+const ENDS = [
+  { value: "never", label: "No end", colour: colours.muted },
+  { value: "month", label: "Ends in a month", colour: colours.accent },
+];
+
 /**
  * The payment form. It checks what was typed (validatePayment) and, if everything is
  * right, hands the finished payment to `onSave`. Saving it is the screen's job, so the
  * same form adds a new payment (Add tab) and changes an existing one (payment/[id]).
  *
  * payment:     a saved payment to start from, when changing one; empty for a new one
+ * recurring:   a saved recurring payment, when changing one. The form then has no
+ *              expense/income switch, no tags and no date; instead it asks when it ends.
  * saveLabel:   the button's text; "Save expense" / "Save income" if not given
  * allowRepeat: shows "Repeats: Once / Weekly / Monthly / Yearly" (only when adding)
+ * header:      anything to show above the form (a recurring payment's summary)
  * children:    anything to show below the button (the Delete button when changing one)
  *
- * onSave is called with (payment, frequency): frequency is null for a one-off payment.
+ * onSave is called with (payment, frequency, endDate): frequency is null for a one-off
+ * payment; endDate is only used when changing a recurring payment (null: no end).
  */
-export default function PaymentForm({ payment, onSave, saveLabel, allowRepeat = false, children }) {
+export default function PaymentForm({
+  payment,
+  recurring,
+  onSave,
+  saveLabel,
+  allowRepeat = false,
+  header,
+  children,
+}) {
   const db = useSQLiteContext();
   const today = todayKey();
   const [repeat, setRepeat] = useState("once"); // "once", "weekly", "monthly" or "yearly"
+  // For a recurring payment: the month of its last payment ("2027-03"), or null for no end.
+  const [endMonth, setEndMonth] = useState(recurring?.end_date ? monthOf(recurring.end_date) : null);
+  const source = payment ?? recurring; // what we're changing, if anything
   const [form, setForm] = useState(() =>
-    payment
+    source
       ? {
-          type: payment.type,
-          amount: toAmountText(payment.amount_minor), // 24950 -> "249.50"
-          name: payment.name,
-          date: payment.payment_date,
-          note: payment.note ?? "",
-          currency: payment.currency,
-          category: payment.category_id
+          type: source.type,
+          amount: toAmountText(source.amount_minor), // 24950 -> "249.50"
+          name: source.name,
+          date: payment ? payment.payment_date : recurring.start_date,
+          note: source.note ?? "",
+          currency: source.currency,
+          category: source.category_id
             ? {
-                id: payment.category_id,
-                name: payment.category_name,
-                type: payment.category_type,
-                parent_name: payment.category_parent_name,
+                id: source.category_id,
+                name: source.category_name,
+                type: source.category_type,
+                parent_name: source.category_parent_name,
               }
             : null,
-          methodId: payment.payment_method_id,
-          tags: payment.tags ?? [],
+          methodId: source.payment_method_id,
+          tags: payment?.tags ?? [],
         }
       : {
           type: "expense",
@@ -143,18 +165,24 @@ export default function PaymentForm({ payment, onSave, saveLabel, allowRepeat = 
   async function save() {
     // A tag typed but not added yet still counts, so it isn't lost. A repeating payment
     // has no tags (they aren't kept on recurring payments yet).
-    const tags = repeat !== "once" ? [] : newTag.trim() === "" ? form.tags : [...form.tags, newTag];
+    const repeating = repeat !== "once" || recurring;
+    const tags = repeating ? [] : newTag.trim() === "" ? form.tags : [...form.tags, newTag];
     const result = validatePayment({ ...form, tags });
     const schedule = repeat === "once" ? {} : validateRecurring({ frequency: repeat, startDate: form.date }, today);
     const allErrors = { ...result.errors, ...schedule.errors };
+    // A recurring payment's last payment: the last day of the chosen month.
+    const endDate = recurring && endMonth ? monthDays(endMonth).last : null;
+    const endError = recurring ? checkEndDate(endDate, recurring.start_date) : null;
+    if (endError) allErrors.endDate = endError;
     if (Object.keys(allErrors).length > 0) {
       setErrors(allErrors);
       return;
     }
     setSaving(true);
     try {
-      // The screen gets the payment, and how often it repeats (null for a one-off).
-      await onSave(result.payment, repeat === "once" ? null : repeat);
+      // The screen gets the payment, how often it repeats (null for a one-off) and, when
+      // changing a recurring payment, its end date.
+      await onSave(result.payment, repeat === "once" ? null : repeat, endDate);
     } finally {
       setSaving(false);
     }
@@ -168,7 +196,10 @@ export default function PaymentForm({ payment, onSave, saveLabel, allowRepeat = 
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled" // a tap on Save works even while the keyboard is open
     >
-      <Segmented options={TYPES} value={form.type} onChange={changeType} />
+      {header}
+
+      {/* A recurring payment's type can't change: cancel it and set up a new one. */}
+      {!recurring && <Segmented options={TYPES} value={form.type} onChange={changeType} />}
 
       <Field label="Amount" error={errors.amount}>
         <View style={[styles.box, styles.amountRow]}>
@@ -238,7 +269,7 @@ export default function PaymentForm({ payment, onSave, saveLabel, allowRepeat = 
       </Field>
 
       {/* Tags aren't kept on repeating payments yet, so the field hides while repeating. */}
-      {repeat === "once" && (
+      {repeat === "once" && !recurring && (
         <Field label="Tags (optional)" error={errors.tags}>
           {/* The tags already used, plus new ones added to this payment. */}
           <ChoiceChips
@@ -293,9 +324,38 @@ export default function PaymentForm({ payment, onSave, saveLabel, allowRepeat = 
         </Field>
       )}
 
-      <Field label={repeat === "once" ? "Date" : "First payment on"} error={errors.date}>
-        <DateStepper value={form.date} today={today} onChange={(date) => update("date", date)} />
-      </Field>
+      {recurring ? (
+        // When a recurring payment ends: never, or after its payment in a chosen month.
+        <Field label="Ends" error={errors.endDate}>
+          <Segmented
+            options={ENDS}
+            value={endMonth ? "month" : "never"}
+            onChange={(value) => {
+              setEndMonth(value === "never" ? null : monthOf(recurring.next_due_date));
+              setErrors((current) => ({ ...current, endDate: undefined }));
+            }}
+          />
+          {endMonth && (
+            <>
+              <Text style={styles.label}>Last payment in</Text>
+              <View style={styles.box}>
+                <MonthSwitcher
+                  month={endMonth}
+                  thisMonth={monthOf(today)}
+                  onChange={(month) => {
+                    setEndMonth(month);
+                    setErrors((current) => ({ ...current, endDate: undefined }));
+                  }}
+                />
+              </View>
+            </>
+          )}
+        </Field>
+      ) : (
+        <Field label={repeat === "once" ? "Date" : "First payment on"} error={errors.date}>
+          <DateStepper value={form.date} today={today} onChange={(date) => update("date", date)} />
+        </Field>
+      )}
 
       <Field label="Note (optional)" error={errors.note}>
         <TextInput

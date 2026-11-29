@@ -1,4 +1,4 @@
-import { useFocusEffect } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
 import { useCallback, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
@@ -10,10 +10,13 @@ import { summarise } from "../../recurring/summary";
 import { colours, radius, space } from "../../theme";
 
 // The Subscriptions tab: everything that repeats, what it costs a month and a year, grouped
-// by kind (each one's category), plus regular income and anything paused.
+// by kind (each one's category), plus regular income, and anything paused or cancelled.
+// Tapping one opens its own screen (app/recurring/[id].js).
 export default function SubscriptionsScreen() {
   const db = useSQLiteContext();
+  const router = useRouter();
   const today = todayKey();
+  const open = (item) => router.push(`/recurring/${item.id}`);
   const [recurring, setRecurring] = useState(null); // null until the first answer arrives
 
   useFocusEffect(
@@ -26,7 +29,8 @@ export default function SubscriptionsScreen() {
   const spending = summarise(list, "expense");
   const income = summarise(list, "income");
   const paused = list.filter((item) => item.status === "paused");
-  const nothing = recurring !== null && spending.length === 0 && income.length === 0 && paused.length === 0;
+  const cancelled = list.filter((item) => item.status === "cancelled");
+  const nothing = recurring !== null && list.length === 0;
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
@@ -56,6 +60,7 @@ export default function SubscriptionsScreen() {
               total={`${formatMoney(kind.monthly, group.currency)} a month`}
               items={kind.items}
               today={today}
+              onOpen={open}
             />
           ))}
         </View>
@@ -68,16 +73,18 @@ export default function SubscriptionsScreen() {
           total={`+${formatMoney(group.monthly, group.currency)} a month`}
           items={group.kinds.flatMap((kind) => kind.items)}
           today={today}
+          onOpen={open}
         />
       ))}
 
-      {paused.length > 0 && <Group title="Paused" items={paused} today={today} />}
+      {paused.length > 0 && <Group title="Paused" items={paused} today={today} onOpen={open} />}
+      {cancelled.length > 0 && <Group title="Cancelled" items={cancelled} today={today} onOpen={open} />}
     </ScrollView>
   );
 }
 
 /** A heading with a total on the right, and a card of recurring payments under it. */
-function Group({ title, total, items, today }) {
+function Group({ title, total, items, today, onOpen }) {
   return (
     <View style={styles.group}>
       <View style={styles.groupHeader}>
@@ -87,7 +94,7 @@ function Group({ title, total, items, today }) {
       <View style={styles.groupCard}>
         {items.map((item, index) => (
           <View key={item.id} style={index > 0 && styles.divider}>
-            <RecurringRow item={item} today={today} />
+            <RecurringRow item={item} today={today} onPress={() => onOpen(item)} />
           </View>
         ))}
       </View>

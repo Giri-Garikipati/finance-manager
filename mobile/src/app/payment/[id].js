@@ -6,6 +6,7 @@ import Button from "../../components/Button";
 import Toast from "../../components/Toast";
 import PaymentForm from "../../payments/PaymentForm";
 import { deletePayment, getPayment, updatePayment } from "../../payments/paymentsDb";
+import { getRecurring } from "../../recurring/recurringDb";
 import { colours, radius, space } from "../../theme";
 
 // Change or delete one payment. The file name "[id].js" means this screen opens for any
@@ -17,9 +18,15 @@ export default function ChangePaymentScreen() {
   const [payment, setPayment] = useState(undefined); // undefined while loading, null if it doesn't exist
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [problem, setProblem] = useState(null);
+  const [repeating, setRepeating] = useState(null); // the recurring payment that added it, if any
 
   useEffect(() => {
-    getPayment(db, Number(id)).then(setPayment);
+    async function load() {
+      const found = await getPayment(db, Number(id));
+      setPayment(found);
+      if (found?.recurring_payment_id) setRepeating(await getRecurring(db, found.recurring_payment_id));
+    }
+    load();
   }, [db, id]);
 
   // Hide a problem message after 4 seconds.
@@ -77,6 +84,21 @@ export default function ChangePaymentScreen() {
   return (
     <View style={styles.screen}>
       <PaymentForm payment={payment} onSave={save} saveLabel="Save changes">
+        {repeating && (
+          // Changes here are for this one payment only; the link opens the recurring one.
+          <View style={styles.card}>
+            <Text style={styles.body}>
+              Added by the repeating payment “{repeating.name}”. Changes here are for this payment only.
+            </Text>
+            <View style={styles.row}>
+              <Button
+                label="Open the repeating payment"
+                outline
+                onPress={() => router.push(`/recurring/${repeating.id}`)}
+              />
+            </View>
+          </View>
+        )}
         <View style={styles.card}>
           {confirmingDelete ? (
             <>

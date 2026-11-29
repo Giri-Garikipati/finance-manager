@@ -1,8 +1,21 @@
 /** @jest-environment node */
 import { openMemoryDatabase } from "../db/memoryDatabase";
 import { migrate } from "../db/migrate";
-import { addRecurring, catchUp, catchUpOnce, isDue, listRecurring } from "./recurringDb";
-import { monthlyCost, nextDue, roundDiv, yearlyCost } from "./schedule";
+import {
+  addRecurring,
+  cancelRecurring,
+  catchUp,
+  catchUpOnce,
+  deleteRecurring,
+  getRecurring,
+  isDue,
+  listRecurring,
+  pauseRecurring,
+  paymentsAddedBy,
+  resumeRecurring,
+  updateRecurring,
+} from "./recurringDb";
+import { monthlyCost, nextDue, roundDiv, skipMissed, yearlyCost } from "./schedule";
 import { summarise } from "./summary";
 import { validateRecurring } from "./validateRecurring";
 
@@ -241,4 +254,134 @@ test("rupees and euros get separate totals", () => {
     ["EUR", 1099],
     ["INR", 19900],
   ]);
+});
+
+// --- Changing, pausing, resuming, cancelling, deleting ---
+
+async function amounts(db, id) {
+  const rows = await db.getAllAsync(
+    "SELECT payment_date, amount_minor FROM payments WHERE recurring_payment_id = ? ORDER BY payment_date",
+    [id]
+  );
+  return rows.map((row) => [row.payment_date, row.amount_minor]);
+}
+
+function changes(overrides = {}) {
+  return { name: "Netflix", amount_minor: 19900, category_id: null, payment_method_id: null, note: null, end_date: null, ...overrides };
+}
+
+test("a price change applies to future payments only", async () => {
+  const db = await newDatabase();
+  const { id } = await addRecurring(db, netflix({ start_date: "2026-10-05" }), TODAY); // Oct, Nov at 199
+
+  expect(await updateRecurring(db, id, changes({ amount_minor: 22900 }), TODAY)).toEqual({});
+  await catchUp(db, "2026-12-10");
+
+  expect(await amounts(db, id)).toEqual([
+    ["2026-10-05", 19900],
+    ["2026-11-05", 19900],
+    ["2026-12-05", 22900],
+  ]);
+});
+
+test("payments already due when the price changes keep the old price", async () => {
+  const db = await newDatabase();
+  const { id } = await addRecurring(db, netflix(), TODAY); // 5 Nov
+  // The app wasn't opened in December; the change is made on 10 January.
+
+  await updateRecurring(db, id, changes({ amount_minor: 22900 }), "2027-01-10");
+  await catchUp(db, "2027-02-10");
+
+  expect(await amounts(db, id)).toEqual([
+    ["2026-11-05", 19900],
+    ["2026-12-05", 19900],
+    ["2027-01-05", 19900],
+    ["2027-02-05", 22900],
+  ]);
+});
+
+test("an end date before the start is refused when changing", async () => {
+  const db = await newDatabase();
+  const { id } = await addRecurring(db, netflix(), TODAY);
+
+  expect((await updateRecurring(db, id, changes({ end_date: "2026-10-31" }), TODAY)).error).toEqual(expect.any(String));
+});
+
+test("while paused nothing is added; resuming skips what was missed", async () => {
+  const db = await newDatabase();
+  const { id } = await addRecurring(db, netflix(), TODAY); // 5 Nov
+
+  await pauseRecurring(db, id, "2026-12-01");
+  await catchUp(db, "2027-02-20"); // 5 Dec, 5 Jan, 5 Feb fall while paused
+  await resumeRecurring(db, id, "2027-02-20");
+  await catchUp(db, "2027-03-10");
+
+  expect(await paymentDates(db, id)).toEqual(["2026-11-05", "2027-03-05"]);
+});
+
+test("pausing adds the payments that were due before the pause", async () => {
+  const db = await newDatabase();
+  const { id } = await addRecurring(db, netflix(), TODAY); // 5 Nov
+
+  await pauseRecurring(db, id, "2027-01-10"); // 5 Dec and 5 Jan were due, never added yet
+
+  expect(await paymentDates(db, id)).toEqual(["2026-11-05", "2026-12-05", "2027-01-05"]);
+  expect((await getRecurring(db, id)).status).toBe("paused");
+});
+
+test("resuming on a due day adds that day's payment", async () => {
+  const db = await newDatabase();
+  const { id } = await addRecurring(db, netflix(), TODAY);
+  await pauseRecurring(db, id, TODAY);
+
+  await resumeRecurring(db, id, "2027-01-05");
+
+  expect(await paymentDates(db, id)).toEqual(["2026-11-05", "2027-01-05"]);
+});
+
+test("cancelling is final: no more payments, and it can't be resumed, paused or changed", async () => {
+  const db = await newDatabase();
+  const { id } = await addRecurring(db, netflix(), TODAY);
+
+  await cancelRecurring(db, id, TODAY);
+  await catchUp(db, "2027-03-10");
+
+  expect(await paymentDates(db, id)).toEqual(["2026-11-05"]);
+  expect((await resumeRecurring(db, id, TODAY)).error).toEqual(expect.any(String));
+  expect((await pauseRecurring(db, id, TODAY)).error).toEqual(expect.any(String));
+  expect((await updateRecurring(db, id, changes(), TODAY)).error).toEqual(expect.any(String));
+  expect((await getRecurring(db, id)).status).toBe("cancelled");
+});
+
+test("deleting a recurring payment keeps the payments it added", async () => {
+  const db = await newDatabase();
+  const { id } = await addRecurring(db, netflix({ start_date: "2026-10-05" }), TODAY);
+
+  await deleteRecurring(db, id);
+
+  expect(await getRecurring(db, id)).toBeNull();
+  const kept = await db.getAllAsync("SELECT payment_date, recurring_payment_id FROM payments ORDER BY payment_date");
+  expect(kept).toEqual([
+    { payment_date: "2026-10-05", recurring_payment_id: null },
+    { payment_date: "2026-11-05", recurring_payment_id: null },
+  ]);
+});
+
+test("the payments a recurring payment added are listed newest first", async () => {
+  const db = await newDatabase();
+  const { id } = await addRecurring(db, netflix({ start_date: "2026-09-05" }), TODAY);
+
+  expect((await paymentsAddedBy(db, id)).map((payment) => payment.payment_date)).toEqual([
+    "2026-11-05",
+    "2026-10-05",
+    "2026-09-05",
+  ]);
+});
+
+test.each([
+  ["2026-12-05", "2027-02-20", "2027-03-05"], // missed Dec, Jan, Feb
+  ["2026-12-05", "2026-12-05", "2026-12-05"], // due today: kept
+  ["2026-12-05", "2026-11-29", "2026-12-05"], // still in the future: unchanged
+])("after %s, resuming on %s makes the next due date %s", (next, today, result) => {
+  expect(skipMissed(next, "monthly", 5, today)).toBe(result);
 });

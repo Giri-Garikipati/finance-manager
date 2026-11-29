@@ -21,9 +21,18 @@ export function validateRecurring({ frequency, startDate, endDate = null }, toda
   } else if (startDate < addDays(today, -MAX_BACKFILL_DAYS)) {
     errors.date = "A repeating payment can start at most a year ago.";
   }
-  if (endDate !== null) {
-    if (!isRealDate(endDate)) errors.endDate = "Pick a real date.";
-    else if (isRealDate(startDate) && endDate < startDate) errors.endDate = "The end can’t be before the start.";
-  }
+  const endError = checkEndDate(endDate, startDate);
+  if (endError) errors.endDate = endError;
   return Object.keys(errors).length > 0 ? { errors } : {};
+}
+
+/**
+ * The end date rule on its own, for changing a recurring payment later (when its start
+ * date may well be more than a year ago). Returns an error message, or null if it's fine.
+ */
+export function checkEndDate(endDate, startDate) {
+  if (endDate === null) return null;
+  if (!isRealDate(endDate)) return "Pick a real date.";
+  if (isRealDate(startDate) && endDate < startDate) return "The end can’t be before the start.";
+  return null;
 }

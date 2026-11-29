@@ -31,6 +31,16 @@ export function nextDue(current, frequency, anchorDay) {
   throw new Error(`Unknown frequency: ${frequency}`);
 }
 
+/**
+ * When a paused recurring payment is resumed, the due dates that fell while it was paused
+ * are skipped, not added: the next due date jumps to the first one on or after `today`.
+ */
+export function skipMissed(nextDueDate, frequency, anchorDay, today) {
+  let next = nextDueDate;
+  while (next < today) next = nextDue(next, frequency, anchorDay);
+  return next;
+}
+
 /** Divides whole numbers and rounds to the nearest one (halves round up), with no decimals. */
 export function roundDiv(amount, parts) {
   return Math.floor((amount * 2 + parts) / (parts * 2));
