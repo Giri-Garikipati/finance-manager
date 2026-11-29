@@ -7,6 +7,9 @@ import BackupCard from "../../backup/BackupCard";
 import TestDataCard from "../../payments/TestDataCard";
 import { colours, radius, space } from "../../theme";
 
+// Android's update number from app.json (it goes up by 1 with every release).
+const versionCode = Constants.expoConfig?.android?.versionCode;
+
 export default function SettingsScreen() {
   const router = useRouter();
   // Goes up by one after a restore. TestDataCard's `key` changes with it, which makes React
@@ -51,7 +54,11 @@ export default function SettingsScreen() {
       <View style={[styles.card, styles.about]}>
         <Text style={styles.aboutTitle}>Finance Manager</Text>
         {/* The version comes from app.json, so it's written in one place only. */}
-        <Text style={styles.linkHint}>Version {Constants.expoConfig?.version}</Text>
+        <Text style={styles.linkHint}>
+          Version {Constants.expoConfig?.version}
+          {/* Android's update number; the browser preview doesn't have one, so it's left out there. */}
+          {versionCode ? ` (update ${versionCode})` : ""}
+        </Text>
         <Text style={styles.linkHint}>
           Works without the internet. Your payments stay on this phone and leave it only in backup files
           you share yourself.
