@@ -1,4 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
+import Constants from "expo-constants";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -47,6 +48,16 @@ export default function SettingsScreen() {
         />
       </View>
 
+      <View style={[styles.card, styles.about]}>
+        <Text style={styles.aboutTitle}>Finance Manager</Text>
+        {/* The version comes from app.json, so it's written in one place only. */}
+        <Text style={styles.linkHint}>Version {Constants.expoConfig?.version}</Text>
+        <Text style={styles.linkHint}>
+          Works without the internet. Your payments stay on this phone and leave it only in backup files
+          you share yourself.
+        </Text>
+      </View>
+
       {/* __DEV__ is true only in the preview, so this card never appears on your phone. */}
       {__DEV__ && <TestDataCard key={restores} />}
     </ScrollView>
@@ -92,6 +103,8 @@ const styles = StyleSheet.create({
     borderTopColor: colours.line,
   },
   pressed: { backgroundColor: colours.ground },
+  about: { padding: space.lg, gap: space.xs },
+  aboutTitle: { fontSize: 16, fontWeight: "700", color: colours.ink },
   text: { flex: 1, minWidth: 0 },
   linkTitle: { fontSize: 16, fontWeight: "600", color: colours.ink },
   linkHint: { fontSize: 13, color: colours.muted },
