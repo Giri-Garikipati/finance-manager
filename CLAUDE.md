@@ -14,7 +14,7 @@ A personal finance app for my Android phone that works completely without intern
 - Every feature must be fully usable in the browser preview here (phone-sized, with test data) before it goes on my phone. I try it there and ask for changes there first.
 - Prefer simple, readable code over clever code. Don't add abstractions we don't need yet.
 - Keep each feature in its own files (screens, logic, database, tests) so I can add, change or remove a feature later without breaking the others. Anything a user might want to change (categories, tags, subscription kinds, goals) is editable in the app, not hard-coded.
-- After each feature, give me one small change to make myself (one exact file, the exact lines, one command to check it), then review my change.
+- After each feature, make one small change yourself (one exact file, the exact lines), run the tests, and ask me to explain back in one sentence what it does and why. Then check my explanation and correct it in plain words.
 - Write tests for every business rule (Jest in the phone app, pytest in the Python back end) and run them before calling a feature done.
 - Never commit secrets. Keep keys in `.env` files that are listed in `.gitignore`.
 - Use realistic fake data for previews, tests and demos. My real data lives only on my phone and in backup files I make myself: never on a server, never in the repo. Real bank statements on the laptop live only in `data/private/`, which is git-ignored.
