@@ -9,6 +9,7 @@ import {
   getPayment,
   listPayments,
   NO_METHOD,
+  NO_TAGS,
   UNCATEGORISED,
   updatePayment,
 } from "./paymentsDb";
@@ -34,7 +35,7 @@ const swiggy = {
 };
 
 // What getPayment and listPayments add for a payment with no category and no method.
-const noNames = { category_name: null, category_type: null, category_parent_name: null, method_name: null };
+const noNames = { category_name: null, category_type: null, category_parent_name: null, method_name: null, tags: [] };
 
 test("a saved payment comes back exactly as it was saved", async () => {
   const db = await newDatabase();
@@ -328,4 +329,67 @@ test("sample payments get their methods, and one has none", async () => {
   expect(swiggyOrder.method_name).toBe("UPI");
   const withoutMethod = await db.getAllAsync("SELECT DISTINCT name FROM payments WHERE payment_method_id IS NULL");
   expect(withoutMethod).toEqual([{ name: "Photocopies and print-outs" }]);
+});
+// --- Tags on payments ---
+
+async function tagId(db, name) {
+  return (await db.getFirstAsync("SELECT id FROM tags WHERE name = ?", [name])).id;
+}
+
+test("a payment's tags are saved with it and come back A to Z", async () => {
+  const db = await newDatabase();
+
+  const id = await addPayment(db, { ...swiggy, tags: ["goa", "friends"] });
+
+  expect((await getPayment(db, id)).tags).toEqual(["friends", "goa"]);
+  expect((await listPayments(db, { month: "2026-11" }))[0].tags).toEqual(["friends", "goa"]);
+});
+
+test("changing a payment replaces its tags", async () => {
+  const db = await newDatabase();
+  const id = await addPayment(db, { ...swiggy, tags: ["goa", "friends"] });
+
+  await updatePayment(db, id, { ...swiggy, tags: ["exam-week"] });
+
+  expect((await getPayment(db, id)).tags).toEqual(["exam-week"]);
+});
+
+test("if saving a tag fails, the payment isn't saved either", async () => {
+  const db = await newDatabase();
+
+  // "FRIENDS" breaks the database's lowercase rule, so the whole save is undone.
+  await expect(addPayment(db, { ...swiggy, tags: ["FRIENDS"] })).rejects.toThrow();
+
+  expect(await countPayments(db)).toBe(0);
+});
+
+test("filtering by a tag, or by no tags, works together with the other filters", async () => {
+  const db = await newDatabase();
+  await addPayment(db, { ...swiggy, name: "Swiggy with friends", tags: ["friends"] });
+  await addPayment(db, { ...swiggy, name: "Movie with friends", tags: ["friends", "weekend"] });
+  await addPayment(db, { ...swiggy, name: "Swiggy alone" });
+
+  const friends = await tagId(db, "friends");
+  expect(await names(db, { month: "2026-11", tagId: friends })).toEqual(["Movie with friends", "Swiggy with friends"]);
+  expect(await names(db, { month: "2026-11", tagId: NO_TAGS })).toEqual(["Swiggy alone"]);
+  expect(await names(db, { month: "2026-11", tagId: friends, search: "swiggy" })).toEqual(["Swiggy with friends"]);
+});
+
+test("deleting a payment keeps its tags for other payments", async () => {
+  const db = await newDatabase();
+  const id = await addPayment(db, { ...swiggy, tags: ["friends"] });
+  const other = await addPayment(db, { ...swiggy, tags: ["friends"] });
+
+  await deletePayment(db, id);
+
+  expect((await getPayment(db, other)).tags).toEqual(["friends"]);
+});
+
+test("sample payments get their tags", async () => {
+  const db = await newDatabase();
+  await loadSamplePayments(db, TODAY);
+
+  const rows = await listPayments(db, { month: "2026-11" });
+  expect(rows.find((payment) => payment.note === "Biryani with roommates").tags).toEqual(["friends"]);
+  expect(rows.find((payment) => payment.name === "Movie tickets").tags).toEqual(["friends", "weekend"]);
 });

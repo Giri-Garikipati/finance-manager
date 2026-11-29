@@ -75,4 +75,25 @@ export const MIGRATIONS = [
     `,
     run: addStarterMethods, // Cash, UPI, Debit card...
   },
+  {
+    version: 4,
+    description: "Tags, any number per payment",
+    sql: `
+      CREATE TABLE tags (
+        id    INTEGER PRIMARY KEY AUTOINCREMENT,
+        -- Always saved in lowercase, like "friends", so "Friends" can't become a second tag.
+        name  TEXT    NOT NULL UNIQUE CHECK (name = lower(name) AND length(trim(name)) BETWEEN 1 AND 30)
+      );
+
+      -- The link table: one row for each "this payment has this tag". A payment can have
+      -- many tags and a tag many payments, which one column on payments couldn't hold.
+      -- Deleting a payment or a tag deletes its link rows too (ON DELETE CASCADE).
+      CREATE TABLE payment_tags (
+        payment_id  INTEGER NOT NULL REFERENCES payments (id) ON DELETE CASCADE,
+        tag_id      INTEGER NOT NULL REFERENCES tags (id) ON DELETE CASCADE,
+        PRIMARY KEY (payment_id, tag_id)
+      );
+      CREATE INDEX payment_tags_by_tag ON payment_tags (tag_id);
+    `,
+  },
 ];

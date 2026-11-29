@@ -1,3 +1,4 @@
+import { TAG_NAME_MAX, TAGS_PER_PAYMENT_MAX } from "../tags/tagRules";
 import { NAME_MAX, NOTE_MAX, validatePayment } from "./validatePayment";
 
 // The form as someone might fill it in; pass fields to change for one test.
@@ -28,6 +29,7 @@ test("a filled-in form becomes a payment ready to save", () => {
       note: null,
       category_id: null, // Uncategorised
       payment_method_id: null, // no method picked
+      tags: [],
     },
   });
 });
@@ -86,4 +88,15 @@ test.each([
 test("every mistake is reported at once, not one at a time", () => {
   const result = validatePayment(form({ amount: "", name: "" }));
   expect(Object.keys(result.errors).sort()).toEqual(["amount", "name"]);
+});
+
+test("tags are cleaned: lowercase, no repeats, no empty ones", () => {
+  expect(validatePayment(form({ tags: ["Friends", " friends", "", "Goa"] })).payment.tags).toEqual(["friends", "goa"]);
+});
+
+test("at most 10 tags, each at most 30 characters", () => {
+  const eleven = Array.from({ length: TAGS_PER_PAYMENT_MAX + 1 }, (_, i) => `tag${i}`);
+  expect(Object.keys(validatePayment(form({ tags: eleven })).errors)).toEqual(["tags"]);
+  expect(Object.keys(validatePayment(form({ tags: ["a".repeat(TAG_NAME_MAX + 1)] })).errors)).toEqual(["tags"]);
+  expect(validatePayment(form({ tags: eleven.slice(0, TAGS_PER_PAYMENT_MAX) })).errors).toBeUndefined();
 });

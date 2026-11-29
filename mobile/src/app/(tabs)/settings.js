@@ -14,7 +14,7 @@ export default function SettingsScreen() {
       title="Backups and settings"
       description="Export a password-protected backup file to move your data to a new phone, and import it there."
     >
-      {/* The lists you can change yourself. Tags join this card next. */}
+      {/* The lists you can change yourself. */}
       <View style={styles.card}>
         <Text style={styles.cardTitle}>Your lists</Text>
         <ListLink
@@ -28,6 +28,12 @@ export default function SettingsScreen() {
           title="Payment methods"
           hint="Cash, UPI, cards… add your own"
           onPress={() => router.push("/payment-methods")}
+        />
+        <ListLink
+          icon="pricetag-outline"
+          title="Tags"
+          hint="Rename or delete the tags on your payments"
+          onPress={() => router.push("/tags")}
         />
       </View>
 

@@ -216,3 +216,67 @@ test("a payment can't point at a payment method that doesn't exist", async () =>
 
   await expect(insertPayment(db, taco({ payment_method_id: 9999 }))).rejects.toThrow();
 });
+// --- Change 4: tags ---
+
+async function addTag(db, paymentId, name) {
+  const tag = await db.runAsync("INSERT INTO tags (name) VALUES (?)", [name]);
+  await db.runAsync("INSERT INTO payment_tags (payment_id, tag_id) VALUES (?, ?)", [paymentId, tag.lastInsertRowId]);
+  return tag.lastInsertRowId;
+}
+
+test("upgrading from version 3 keeps every payment, with no tags yet", async () => {
+  const db = await openMemoryDatabase();
+  await migrate(db, MIGRATIONS.slice(0, 3)); // a phone still on version 3
+  await insertPayment(db, taco());
+
+  await migrate(db);
+
+  expect((await db.getFirstAsync("SELECT COUNT(*) AS n FROM payments")).n).toBe(1);
+  expect((await db.getFirstAsync("SELECT COUNT(*) AS n FROM payment_tags")).n).toBe(0);
+});
+
+test("deleting a payment removes its tag links, but keeps the tag for other payments", async () => {
+  const db = await openMemoryDatabase();
+  await migrate(db);
+  const { lastInsertRowId: paymentId } = await insertPayment(db, taco());
+  await addTag(db, paymentId, "friends");
+
+  await db.runAsync("DELETE FROM payments WHERE id = ?", [paymentId]);
+
+  expect((await db.getFirstAsync("SELECT COUNT(*) AS n FROM payment_tags")).n).toBe(0);
+  expect(await db.getAllAsync("SELECT name FROM tags")).toEqual([{ name: "friends" }]);
+});
+
+test("deleting a tag removes it from its payments, and keeps the payments", async () => {
+  const db = await openMemoryDatabase();
+  await migrate(db);
+  const { lastInsertRowId: paymentId } = await insertPayment(db, taco());
+  const tagId = await addTag(db, paymentId, "friends");
+
+  await db.runAsync("DELETE FROM tags WHERE id = ?", [tagId]);
+
+  expect((await db.getFirstAsync("SELECT COUNT(*) AS n FROM payment_tags")).n).toBe(0);
+  expect((await db.getFirstAsync("SELECT COUNT(*) AS n FROM payments")).n).toBe(1);
+});
+
+test.each([
+  ["a tag with capital letters", "Friends"],
+  ["an empty tag", "   "],
+  ["a tag over 30 characters", "a".repeat(31)],
+])("the database refuses %s", async (_, name) => {
+  const db = await openMemoryDatabase();
+  await migrate(db);
+
+  await expect(db.runAsync("INSERT INTO tags (name) VALUES (?)", [name])).rejects.toThrow();
+});
+
+test("the same tag can't be added to one payment twice", async () => {
+  const db = await openMemoryDatabase();
+  await migrate(db);
+  const { lastInsertRowId: paymentId } = await insertPayment(db, taco());
+  const tagId = await addTag(db, paymentId, "friends");
+
+  await expect(
+    db.runAsync("INSERT INTO payment_tags (payment_id, tag_id) VALUES (?, ?)", [paymentId, tagId])
+  ).rejects.toThrow();
+});

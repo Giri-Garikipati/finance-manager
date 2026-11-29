@@ -6,19 +6,19 @@ import { addDays } from "../dates";
 import { listMethods } from "../methods/methodsDb";
 import { addPayment } from "./paymentsDb";
 
-// [days ago, type, name, amount in paise, note]. 24950 paise = Rs 249.50.
+// [days ago, type, name, amount in paise, note, tags]. 24950 paise = Rs 249.50.
 const SAMPLES = [
   [0, "expense", "Chai and samosa", 6000, null],
-  [0, "expense", "Swiggy order", 34800, "Biryani with roommates"],
+  [0, "expense", "Swiggy order", 34800, "Biryani with roommates", ["friends"]],
   [1, "income", "Pocket money from home", 1500000, null],
   [1, "expense", "Metro card recharge", 50000, null],
   [2, "expense", "Hostel mess fee", 450000, null],
   [3, "expense", "Blinkit groceries", 61240, null],
-  [4, "expense", "Uber to college", 18600, "Missed the bus"],
+  [4, "expense", "Uber to college", 18600, "Missed the bus", ["college"]],
   [5, "expense", "Spotify", 11900, null],
   [6, "expense", "Zomato order", 27350, null],
-  [8, "expense", "Movie tickets", 52000, "Two tickets"],
-  [9, "expense", "Photocopies and print-outs", 8500, "DBMS notes"],
+  [8, "expense", "Movie tickets", 52000, "Two tickets", ["friends", "weekend"]],
+  [9, "expense", "Photocopies and print-outs", 8500, "DBMS notes", ["college", "exam-week"]],
   [11, "expense", "Rapido ride", 9400, null],
   [12, "income", "Tutoring payment", 200000, "Maths, class 10"],
   [13, "expense", "Swiggy order", 21900, null],
@@ -36,14 +36,14 @@ const SAMPLES = [
   [32, "expense", "Hostel mess fee", 450000, null],
   [33, "expense", "Swiggy order", 28600, null],
   [35, "expense", "Spotify", 11900, null],
-  [36, "expense", "Books - DBMS textbook", 64500, "Second-hand"],
+  [36, "expense", "Books - DBMS textbook", 64500, "Second-hand", ["college"]],
   [38, "expense", "Chai and samosa", 5500, null],
-  [40, "income", "Freelance website project", 600000, "Portfolio site for a local bakery"],
+  [40, "income", "Freelance website project", 600000, "Portfolio site for a local bakery", ["portfolio"]],
   [41, "expense", "Blinkit groceries", 55380, null],
   [43, "expense", "Zomato order", 24900, null],
   [45, "expense", "Mobile recharge", 29900, "28 days"],
   [46, "expense", "Rapido ride", 11200, null],
-  [48, "expense", "Swiggy order", 36200, "Exam week"],
+  [48, "expense", "Swiggy order", 36200, "Exam week", ["exam-week"]],
   [50, "expense", "Gym membership", 120000, null],
   [52, "expense", "Electricity bill share", 42000, null],
   [55, "expense", "Netflix", 19900, null],
@@ -55,7 +55,7 @@ const SAMPLES = [
   [64, "expense", "Zomato order", 26700, null],
   [65, "expense", "Spotify", 11900, null],
   [67, "expense", "Blinkit groceries", 52810, null],
-  [69, "expense", "Movie tickets", 26000, null],
+  [69, "expense", "Movie tickets", 26000, null, ["weekend"]],
   [72, "income", "Tutoring payment", 200000, "Maths, class 10"],
   [73, "expense", "Swiggy order", 19900, null],
   [75, "expense", "Mobile recharge", 29900, "28 days"],
@@ -126,21 +126,23 @@ const SAMPLE_METHODS = {
  * differ per phone.
  */
 export function samplePayments(today) {
-  return SAMPLES.map(([daysAgo, type, name, amountMinor, note]) => ({
+  return SAMPLES.map(([daysAgo, type, name, amountMinor, note, tags = []]) => ({
     type,
     name,
     amount_minor: amountMinor,
     currency: "INR",
     payment_date: addDays(today, -daysAgo),
     note,
+    tags,
     categoryPath: SAMPLE_CATEGORIES[name] ?? null,
     methodName: SAMPLE_METHODS[name] ?? null,
   }));
 }
 
 /**
- * Saves all sample payments at once (all or nothing). Returns how many were added.
- * A sample whose category or method was renamed or deleted is saved without it.
+ * Saves the sample payments, each with its tags in one go (addPayment uses a transaction
+ * for that). Returns how many were added. A sample whose category or method was renamed or
+ * deleted is saved without it.
  */
 export async function loadSamplePayments(db, today) {
   const categoryIds = new Map();
@@ -150,15 +152,13 @@ export async function loadSamplePayments(db, today) {
   const methodIds = new Map((await listMethods(db)).map((method) => [method.name, method.id]));
 
   const payments = samplePayments(today);
-  await db.withTransactionAsync(async () => {
-    for (const { categoryPath, methodName, ...payment } of payments) {
-      const categoryKey = categoryPath ? `${categoryPath[0]}/${categoryPath[1] ?? ""}` : null;
-      await addPayment(db, {
-        ...payment,
-        category_id: categoryIds.get(categoryKey) ?? null,
-        payment_method_id: methodIds.get(methodName) ?? null,
-      });
-    }
-  });
+  for (const { categoryPath, methodName, ...payment } of payments) {
+    const categoryKey = categoryPath ? `${categoryPath[0]}/${categoryPath[1] ?? ""}` : null;
+    await addPayment(db, {
+      ...payment,
+      category_id: categoryIds.get(categoryKey) ?? null,
+      payment_method_id: methodIds.get(methodName) ?? null,
+    });
+  }
   return payments.length;
 }

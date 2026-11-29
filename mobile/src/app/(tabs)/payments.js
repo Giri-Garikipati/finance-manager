@@ -14,11 +14,12 @@ import { listMethods } from "../../methods/methodsDb";
 import { DEFAULT_CURRENCY, formatMoney } from "../../money";
 import { groupByDay, totals } from "../../payments/history";
 import PaymentRow from "../../payments/PaymentRow";
-import { listPayments, NO_METHOD, UNCATEGORISED } from "../../payments/paymentsDb";
+import { listPayments, NO_METHOD, NO_TAGS, UNCATEGORISED } from "../../payments/paymentsDb";
+import { listTags } from "../../tags/tagsDb";
 import { colours, radius, space } from "../../theme";
 
 // The Payments tab: one month of payments, grouped by day, with totals, a search box and
-// filters for category and payment method.
+// filters for category, payment method and tag.
 export default function PaymentsScreen() {
   const db = useSQLiteContext();
   const router = useRouter();
@@ -32,6 +33,9 @@ export default function PaymentsScreen() {
   // null for all payment methods, or { id, label }; id is NO_METHOD for payments without one.
   const [method, setMethod] = useState(null);
   const [methodChoices, setMethodChoices] = useState(null); // the methods, while their list is open
+  // null for all tags, or { id, label }; id is NO_TAGS for payments without any.
+  const [tag, setTag] = useState(null);
+  const [tagChoices, setTagChoices] = useState(null); // the tags, while their list is open
   const [payments, setPayments] = useState(null); // null until the first answer arrives
 
   // Ask the database whenever this tab comes into view (for example, back from changing a
@@ -45,13 +49,14 @@ export default function PaymentsScreen() {
         search,
         categoryId: category ? category.id : null,
         methodId: method ? method.id : null,
+        tagId: tag ? tag.id : null,
       }).then((rows) => {
         if (current) setPayments(rows);
       });
       return () => {
         current = false;
       };
-    }, [db, month, search, category, method])
+    }, [db, month, search, category, method, tag])
   );
 
   function pickCategory(choice) {
@@ -68,6 +73,15 @@ export default function PaymentsScreen() {
     setMethodChoices(null);
   }
 
+  async function openTags() {
+    setTagChoices(await listTags(db));
+  }
+
+  function pickTag(choice) {
+    setTag(choice);
+    setTagChoices(null);
+  }
+
   const list = payments ?? [];
   const searching = search.trim() !== "";
   // With no payments there are no totals; show 0 in the usual currency instead.
@@ -77,6 +91,7 @@ export default function PaymentsScreen() {
     searching && `matching “${search.trim()}”`,
     category && `in ${category.label}`,
     method && (method.id === NO_METHOD ? "with no payment method" : `by ${method.label}`),
+    tag && (tag.id === NO_TAGS ? "with no tags" : `tagged #${tag.label}`),
   ].filter(Boolean);
 
   return (
@@ -131,7 +146,28 @@ export default function PaymentsScreen() {
           onPress={openMethods}
           onClear={() => setMethod(null)}
         />
+        <FilterChip
+          label={tag ? (tag.id === NO_TAGS ? "No tags" : `#${tag.label}`) : "Tag"}
+          active={!!tag}
+          onPress={openTags}
+          onClear={() => setTag(null)}
+        />
       </View>
+      <ListPicker
+        visible={tagChoices !== null}
+        title="Show payments tagged"
+        options={[
+          { key: "all", label: "All tags", selected: !tag, onPress: () => pickTag(null) },
+          { key: "none", label: "No tags", selected: tag?.id === NO_TAGS, onPress: () => pickTag({ id: NO_TAGS, label: "" }) },
+          ...(tagChoices ?? []).map((choice) => ({
+            key: String(choice.id),
+            label: `#${choice.name}`,
+            selected: tag?.id === choice.id,
+            onPress: () => pickTag({ id: choice.id, label: choice.name }),
+          })),
+        ]}
+        onClose={() => setTagChoices(null)}
+      />
       <ListPicker
         visible={methodChoices !== null}
         title="Show payments made by"

@@ -7,10 +7,12 @@ import CategoryPicker from "../categories/CategoryPicker";
 import { categoryLabel } from "../categories/tree";
 import ChoiceChips from "../components/ChoiceChips";
 import DateStepper from "../components/DateStepper";
-import { listMethods } from "../methods/methodsDb";
 import Segmented from "../components/Segmented";
 import { todayKey } from "../dates";
+import { listMethods } from "../methods/methodsDb";
 import { currencySymbol, DEFAULT_CURRENCY, toAmountText } from "../money";
+import { cleanTagName, TAG_NAME_MAX, TAGS_PER_PAYMENT_MAX } from "../tags/tagRules";
+import { listTags } from "../tags/tagsDb";
 import { colours, radius, space } from "../theme";
 import { NAME_MAX, NOTE_MAX, validatePayment } from "./validatePayment";
 
@@ -49,6 +51,7 @@ export default function PaymentForm({ payment, onSave, saveLabel, children }) {
               }
             : null,
           methodId: payment.payment_method_id,
+          tags: payment.tags ?? [],
         }
       : {
           type: "expense",
@@ -59,18 +62,22 @@ export default function PaymentForm({ payment, onSave, saveLabel, children }) {
           currency: DEFAULT_CURRENCY,
           category: null,
           methodId: null,
+          tags: [],
         }
   );
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const [pickingCategory, setPickingCategory] = useState(false);
   const [methods, setMethods] = useState([]);
+  const [knownTags, setKnownTags] = useState([]); // every tag already used, to tap on
+  const [newTag, setNewTag] = useState(""); // what's typed in the "new tag" box
 
-  // Read the payment methods each time the screen comes into view, so one just added
-  // in Settings is there.
+  // Read the payment methods and tags each time the screen comes into view, so ones just
+  // changed in Settings are there.
   useFocusEffect(
     useCallback(() => {
       listMethods(db).then(setMethods);
+      listTags(db).then(setKnownTags);
     }, [db])
   );
 
@@ -96,8 +103,33 @@ export default function PaymentForm({ payment, onSave, saveLabel, children }) {
     setPickingCategory(false);
   }
 
+  function showTagError(message) {
+    setErrors((current) => ({ ...current, tags: message }));
+  }
+
+  // Tapping a tag chip adds the tag to this payment, or takes it off again.
+  function toggleTag(name) {
+    if (form.tags.includes(name)) {
+      update("tags", form.tags.filter((tag) => tag !== name));
+    } else if (form.tags.length >= TAGS_PER_PAYMENT_MAX) {
+      showTagError(`Use at most ${TAGS_PER_PAYMENT_MAX} tags.`);
+    } else {
+      update("tags", [...form.tags, name]);
+    }
+  }
+
+  // Adds what's typed in the "new tag" box, cleaned up ("Goa Trip " -> "goa trip").
+  function addTypedTag() {
+    const result = cleanTagName(newTag);
+    if (result.error) return showTagError(result.error);
+    setNewTag("");
+    if (!form.tags.includes(result.name)) toggleTag(result.name);
+  }
+
   async function save() {
-    const result = validatePayment(form);
+    // A tag typed but not added yet still counts, so it isn't lost.
+    const tags = newTag.trim() === "" ? form.tags : [...form.tags, newTag];
+    const result = validatePayment({ ...form, tags });
     if (result.errors) {
       setErrors(result.errors);
       return;
@@ -187,6 +219,40 @@ export default function PaymentForm({ payment, onSave, saveLabel, children }) {
         )}
       </Field>
 
+      <Field label="Tags (optional)" error={errors.tags}>
+        {/* The tags already used, plus new ones added to this payment. */}
+        <ChoiceChips
+          options={[...new Set([...knownTags.map((tag) => tag.name), ...form.tags])].map((name) => ({
+            id: name,
+            label: name,
+          }))}
+          selectedIds={form.tags}
+          onToggle={toggleTag}
+        />
+        <View style={[styles.box, styles.tagRow]}>
+          <TextInput
+            style={[styles.input, styles.tagInput]}
+            value={newTag}
+            onChangeText={(text) => {
+              setNewTag(text);
+              setErrors((current) => ({ ...current, tags: undefined }));
+            }}
+            placeholder="New tag, e.g. friends"
+            placeholderTextColor={colours.placeholder}
+            autoCapitalize="none"
+            autoCorrect={false}
+            maxLength={TAG_NAME_MAX}
+            onSubmitEditing={addTypedTag}
+            returnKeyType="done"
+            accessibilityLabel="New tag"
+          />
+          <Pressable onPress={addTypedTag} style={styles.tagAdd} accessibilityRole="button" accessibilityLabel="Add tag">
+            <Ionicons name="add" size={18} color={colours.accent} />
+            <Text style={styles.tagAddText}>Add</Text>
+          </Pressable>
+        </View>
+      </Field>
+
       <Field label="Date" error={errors.date}>
         <DateStepper value={form.date} today={today} onChange={(date) => update("date", date)} />
       </Field>
@@ -249,6 +315,10 @@ const styles = StyleSheet.create({
   amount: { flex: 1, minWidth: 0, fontSize: 36, fontWeight: "700", fontVariant: ["tabular-nums"] },
   note: { minHeight: 80, textAlignVertical: "top" },
   pickRow: { flexDirection: "row", alignItems: "center", gap: space.sm, padding: space.md },
+  tagRow: { flexDirection: "row", alignItems: "center", marginTop: space.xs },
+  tagInput: { flex: 1, minWidth: 0 },
+  tagAdd: { flexDirection: "row", alignItems: "center", gap: 2, paddingHorizontal: space.md, paddingVertical: space.md },
+  tagAddText: { fontSize: 15, fontWeight: "600", color: colours.accent },
   pickText: { flex: 1, fontSize: 16, color: colours.ink },
   pickTextEmpty: { color: colours.placeholder },
   button: { borderRadius: radius, paddingVertical: space.lg, alignItems: "center" },

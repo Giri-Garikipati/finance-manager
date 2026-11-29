@@ -109,9 +109,9 @@ cd frontend && npm test
 
 ## Phone app roadmap
 
-1. [ ] App skeleton, phone database with safe upgrades, browser preview
-2. [ ] Add a payment, payment history with search and filters
-3. [ ] Categories with sub-categories, tags, payment methods
+1. [x] App skeleton, phone database with safe upgrades, browser preview
+2. [x] Add a payment, payment history with search and filters
+3. [x] Categories with sub-categories, tags, payment methods
 4. [ ] Recurring payments and subscriptions
 5. [ ] Dashboard with charts and animations
 6. [ ] Backup and restore (password-protected file, for moving to a new phone)
