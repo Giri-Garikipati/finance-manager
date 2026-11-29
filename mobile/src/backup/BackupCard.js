@@ -1,9 +1,10 @@
-import { useFocusEffect } from "expo-router";
+import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import Button from "../components/Button";
+import ChoiceChips from "../components/ChoiceChips";
 import { dateTimeLabel } from "../dates";
 import { colours, radius, space } from "../theme";
 import { makeBackup } from "./backup";
@@ -11,11 +12,13 @@ import { getLastBackup, setLastBackup } from "./backupData";
 import { saveBackupFile } from "./backupFile";
 import { checkNewPassword } from "./lock";
 import PasswordInput from "./PasswordInput";
+import { backupAgeDays, getRemindAfterDays, REMINDER_CHOICES, setRemindAfterDays } from "./reminder";
 import RestoreSteps from "./RestoreSteps";
 
 /**
  * The Backup card in Settings: make a password-locked backup file, or restore from one.
  * onRestored() tells the Settings screen that everything was replaced.
+ * Home's "Back up now" opens Settings with ?backup=now, which opens the password form here.
  */
 export default function BackupCard({ onRestored }) {
   const db = useSQLiteContext();
@@ -28,9 +31,12 @@ export default function BackupCard({ onRestored }) {
   const [busy, setBusy] = useState(false);
   const [restoring, setRestoring] = useState(false);
   const [message, setMessage] = useState("");
+  const [remindAfter, setRemindAfter] = useState(null); // days, 0 = Off
+  const params = useLocalSearchParams();
 
   const refresh = useCallback(async () => {
     setLast(await getLastBackup(db));
+    setRemindAfter(await getRemindAfterDays(db));
   }, [db]);
 
   useFocusEffect(
@@ -38,6 +44,16 @@ export default function BackupCard({ onRestored }) {
       refresh();
     }, [refresh])
   );
+
+  // Sent here by Home's "Back up now": open the password form. `at` is new each time.
+  useEffect(() => {
+    if (params.backup === "now") startBackup();
+  }, [params.backup, params.at]);
+
+  async function chooseReminder(days) {
+    setRemindAfter(days);
+    await setRemindAfterDays(db, days);
+  }
 
   function startBackup() {
     setChoosingPassword(true);
@@ -88,9 +104,7 @@ export default function BackupCard({ onRestored }) {
         Your data lives only on this phone. A backup file, locked with a password, lets you keep a copy
         and move everything to a new phone.
       </Text>
-      <Text style={styles.last}>
-        {lastBackup ? `Last backup: ${dateTimeLabel(new Date(lastBackup))}` : "No backup made yet"}
-      </Text>
+      <LastBackup lastBackup={lastBackup} remindAfter={remindAfter} />
 
       {choosingPassword ? (
         <Animated.View entering={FadeIn.duration(200)} style={styles.form}>
@@ -157,8 +171,32 @@ export default function BackupCard({ onRestored }) {
 
       {message !== "" && <Text style={styles.message}>{message}</Text>}
 
+      {remindAfter !== null && (
+        <View style={styles.reminder}>
+          <Text style={styles.label}>Remind me on Home after</Text>
+          <ChoiceChips
+            options={REMINDER_CHOICES.map((choice) => ({ id: choice.days, label: choice.label }))}
+            selectedIds={[remindAfter]}
+            onToggle={chooseReminder}
+          />
+        </View>
+      )}
+
       <RestoreSteps visible={restoring} onClose={() => setRestoring(false)} onRestored={restored} />
     </View>
+  );
+}
+
+/** "Last backup: 29 Nov 2026, 6:36 pm · 34 days ago"; the age turns red once a reminder is due. */
+function LastBackup({ lastBackup, remindAfter }) {
+  if (!lastBackup) return <Text style={styles.last}>No backup made yet</Text>;
+  const days = backupAgeDays(lastBackup, new Date());
+  const age = days === 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`;
+  const due = remindAfter > 0 && days >= remindAfter;
+  return (
+    <Text style={styles.last}>
+      Last backup: {dateTimeLabel(new Date(lastBackup))} · <Text style={due && styles.due}>{age}</Text>
+    </Text>
   );
 }
 
@@ -174,6 +212,8 @@ const styles = StyleSheet.create({
   title: { fontSize: 17, fontWeight: "700", color: colours.ink },
   body: { fontSize: 15, lineHeight: 22, color: colours.muted },
   last: { fontSize: 15, fontWeight: "600", color: colours.ink },
+  due: { color: colours.bad },
+  reminder: { gap: space.sm, borderTopWidth: 1, borderTopColor: colours.line, paddingTop: space.md },
   form: { gap: space.sm },
   label: { fontSize: 13, fontWeight: "600", color: colours.muted },
   showToggle: { alignSelf: "flex-start", paddingVertical: space.xs },

@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import BackupCard from "../../backup/BackupCard";
 import TestDataCard from "../../payments/TestDataCard";
@@ -11,9 +11,17 @@ export default function SettingsScreen() {
   // Goes up by one after a restore. TestDataCard's `key` changes with it, which makes React
   // build that card afresh, so it counts the restored payments.
   const [restores, setRestores] = useState(0);
+  const scroller = useRef(null);
+  const { backup, at } = useLocalSearchParams();
+
+  // Home's "Back up now" sends ?backup=now: scroll up to the Backup card, which opens its
+  // password form (see BackupCard). `at` is new each time, so this runs on every tap.
+  useEffect(() => {
+    if (backup === "now") scroller.current?.scrollTo({ y: 0, animated: true });
+  }, [backup, at]);
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+    <ScrollView ref={scroller} style={styles.screen} contentContainerStyle={styles.content}>
       <BackupCard onRestored={() => setRestores(restores + 1)} />
 
       {/* The lists you can change yourself. */}

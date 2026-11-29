@@ -1,4 +1,4 @@
-import { addDays, addMonths, dateTimeLabel, dayLabel, isRealDate, monthDays, monthLabel, monthOf, todayKey } from "./dates";
+import { addDays, addMonths, dateTimeLabel, dayLabel, daysBetween, isRealDate, monthDays, monthLabel, monthOf, todayKey } from "./dates";
 
 test("today is the phone's own calendar day, written year-month-day", () => {
   expect(todayKey(new Date(2026, 10, 9, 23, 30))).toBe("2026-11-09"); // months count from 0
@@ -69,4 +69,12 @@ test("a moment is shown with a 12-hour clock: midnight is 12 am and noon is 12 p
   expect(dateTimeLabel(new Date(2026, 10, 29, 16, 5))).toBe("29 Nov 2026, 4:05 pm");
   expect(dateTimeLabel(new Date(2026, 10, 29, 0, 30))).toBe("29 Nov 2026, 12:30 am");
   expect(dateTimeLabel(new Date(2026, 10, 29, 12, 0))).toBe("29 Nov 2026, 12:00 pm");
+});
+
+test("days between two dates count calendar days, across months and years", () => {
+  expect(daysBetween("2026-11-28", "2026-11-29")).toBe(1);
+  expect(daysBetween("2026-11-29", "2026-11-29")).toBe(0);
+  expect(daysBetween("2026-12-31", "2027-01-01")).toBe(1);
+  expect(daysBetween("2026-10-30", "2026-11-29")).toBe(30);
+  expect(daysBetween("2026-11-29", "2026-11-26")).toBe(-3); // backwards gives a minus
 });

@@ -2,6 +2,7 @@ import { useFocusEffect } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
 import { useCallback, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import { resetReminderForTesting } from "../backup/reminder";
 import Button from "../components/Button";
 import { todayKey } from "../dates";
 import { countRecurring, deleteAllRecurring } from "../recurring/recurringDb";
@@ -53,6 +54,17 @@ export default function TestDataCard() {
     await refresh();
   }
 
+  // The backup banner on Home needs an old backup (or none) to appear; these fake one.
+  async function oldBackup() {
+    await resetReminderForTesting(db, new Date(Date.now() - 40 * 24 * 60 * 60 * 1000).toISOString());
+    setMessage("Last backup is now 40 days ago. Open Home to see the reminder.");
+  }
+
+  async function noBackup() {
+    await resetReminderForTesting(db, null);
+    setMessage("No backup made yet. Open Home to see the reminder.");
+  }
+
   return (
     <View style={styles.card}>
       <Text style={styles.title}>Test data (preview only)</Text>
@@ -79,6 +91,12 @@ export default function TestDataCard() {
           <Button label="Delete all" onPress={() => setConfirmingDelete(true)} outline disabled={!count && !recurringCount} />
         </View>
       )}
+
+      <Text style={styles.body}>Backup reminder (also undoes “Not now”):</Text>
+      <View style={styles.row}>
+        <Button label="Last backup 40 days ago" onPress={oldBackup} outline />
+        <Button label="No backup yet" onPress={noBackup} outline />
+      </View>
 
       {message !== "" && <Text style={styles.message}>{message}</Text>}
     </View>

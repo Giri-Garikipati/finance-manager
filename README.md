@@ -114,7 +114,7 @@ cd frontend && npm test
 3. [x] Categories with sub-categories, tags, payment methods
 4. [x] Recurring payments and subscriptions
 5. [x] Dashboard with charts and animations
-6. [ ] Backup and restore (password-protected file, for moving to a new phone)
+6. [x] Backup and restore (password-locked file, for moving to a new phone) and an old-backup reminder
 7. [ ] Install on the phone, with easy updates
 8. [ ] Bank statement import and auto-categorisation rules
 9. [ ] Monthly budgets

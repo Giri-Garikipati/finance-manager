@@ -101,3 +101,14 @@ export function dateTimeLabel(date) {
   const clock = `${hours % 12 === 0 ? 12 : hours % 12}:${twoDigits(date.getMinutes())} ${hours < 12 ? "am" : "pm"}`;
   return `${date.getDate()} ${MONTH_NAMES[date.getMonth()]} ${date.getFullYear()}, ${clock}`;
 }
+
+/** Whole calendar days from one date to another: ("2026-11-28", "2026-11-29") -> 1. */
+export function daysBetween(fromKey, toKey) {
+  // Counted in UTC, where every day has exactly 24 hours (no clock changes), so the
+  // division always gives a whole number.
+  const dayNumber = (key) => {
+    const [year, month, day] = key.split("-").map(Number);
+    return Date.UTC(year, month - 1, day) / 86400000;
+  };
+  return dayNumber(toKey) - dayNumber(fromKey);
+}

@@ -2,9 +2,12 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useFocusEffect, useRouter } from "expo-router";
 import AllowanceCard from "../../allowance/AllowanceCard";
 import { allowanceInputs, setKeepAside } from "../../allowance/allowanceDb";
+import BackupReminder from "../../backup/BackupReminder";
+import { reminderFor, snoozeReminder } from "../../backup/reminder";
 import { useSQLiteContext } from "expo-sqlite";
 import { useCallback, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import Animated, { LinearTransition } from "react-native-reanimated";
 import MonthSwitcher from "../../components/MonthSwitcher";
 import Segmented from "../../components/Segmented";
 import CategoryDonut from "../../dashboard/CategoryDonut";
@@ -50,6 +53,7 @@ export default function HomeScreen() {
   const [type, setType] = useState("expense"); // the category chart: spending or income
   const [data, setData] = useState(null); // null until the first answers arrive
   const [changes, setChanges] = useState(0); // goes up after saving a setting, to load again
+  const [reminder, setReminder] = useState(null); // the backup banner, or null for none
   const today = todayKey();
 
   // Ask the database each time Home comes into view and whenever the month, currency or
@@ -58,7 +62,7 @@ export default function HomeScreen() {
     useCallback(() => {
       let current = true;
       async function load() {
-        const [used, summary, breakdown, recurring, months, subscriptionMonths, tags, methods, allowance] = await Promise.all([
+        const [used, summary, breakdown, recurring, months, subscriptionMonths, tags, methods, allowance, backupDue] = await Promise.all([
           currenciesIn(db, month),
           monthSummary(db, month, currency),
           byCategory(db, month, currency, type),
@@ -68,9 +72,11 @@ export default function HomeScreen() {
           byTag(db, month, currency),
           byMethod(db, month, currency),
           allowanceInputs(db, todayKey(), currency), // always about this month
+          reminderFor(db), // is a backup due?
         ]);
         const subscriptions = summarise(recurring, "expense").find((group) => group.currency === currency);
         if (current) {
+          setReminder(backupDue);
           setData({
             currencies: [...new Set([...used, DEFAULT_CURRENCY])].sort(),
             summary,
@@ -96,6 +102,18 @@ export default function HomeScreen() {
     setChanges((count) => count + 1);
   }
 
+  // The banner's buttons. "Back up now" opens Settings with the password form already open
+  // (`at` is new each time, so tapping it twice still opens the form).
+  function backUpNow() {
+    router.push({ pathname: "/settings", params: { backup: "now", at: String(Date.now()) } });
+  }
+
+  // Hide the banner straight away, then remember "not today" so it stays hidden.
+  async function notNow() {
+    setReminder(null);
+    await snoozeReminder(db, todayKey());
+  }
+
   // "See these payments": the Payments tab, filtered to this month and category.
   // `at` is new each time, so tapping the same category twice still applies the filter.
   function openPayments(category) {
@@ -110,108 +128,114 @@ export default function HomeScreen() {
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <MonthSwitcher month={month} thisMonth={thisMonth} onChange={setMonth} />
+      {reminder && <BackupReminder reminder={reminder} onBackUp={backUpNow} onNotNow={notNow} />}
 
-      {/* Only shown once payments in another currency exist (euros in Germany, say). */}
-      {data.currencies.length > 1 && (
-        <Segmented
-          options={data.currencies.map((code) => ({ value: code, label: code, colour: colours.accent }))}
-          value={currency}
-          onChange={setCurrency}
-        />
-      )}
+      {/* Everything below the banner. LinearTransition: when the banner goes, this block
+          slides up smoothly instead of jumping. */}
+      <Animated.View layout={LinearTransition.duration(250)} style={styles.stack}>
+        <MonthSwitcher month={month} thisMonth={thisMonth} onChange={setMonth} />
 
-      {/* "Safe to spend today" is about today, so it shows only for this month. */}
-      {month === thisMonth && (
-        <AllowanceCard inputs={data.allowance} currency={currency} today={today} onSaveKeepAside={saveKeepAside} />
-      )}
-
-      <View style={styles.card}>
-        <View style={styles.totals}>
-          <Total label="Spent" value={formatMoney(summary.spent, currency)} />
-          <Total label="Received" value={formatMoney(summary.received, currency)} colour={colours.good} />
-          <Total
-            label="Saved"
-            value={formatMoney(summary.saved, currency)}
-            colour={summary.saved < 0 ? colours.bad : colours.ink}
+        {/* Only shown once payments in another currency exist (euros in Germany, say). */}
+        {data.currencies.length > 1 && (
+          <Segmented
+            options={data.currencies.map((code) => ({ value: code, label: code, colour: colours.accent }))}
+            value={currency}
+            onChange={setCurrency}
           />
-        </View>
-        <Text style={styles.body}>{savingsText(summary.savingsRate)}</Text>
-        <Pressable
-          style={({ pressed }) => [styles.link, pressed && styles.pressed]}
-          onPress={() => router.push("/subscriptions")}
-          accessibilityRole="link"
-        >
-          <Ionicons name="repeat" size={18} color={colours.accent} />
-          <Text style={styles.linkText}>
-            Subscriptions and bills: {formatMoney(data.subscriptionsMonthly, currency)} a month
-          </Text>
-          <Ionicons name="chevron-forward" size={18} color={colours.muted} />
-        </Pressable>
-      </View>
-
-      <View style={styles.card}>
-        <Text style={styles.title}>{type === "income" ? "Where your money came from" : "Where your money went"}</Text>
-        <Segmented options={TYPES} value={type} onChange={setType} />
-        {breakdown.total > 0 ? (
-          <CategoryDonut
-            breakdown={breakdown}
-            currency={currency}
-            label={type === "income" ? "received" : "spent"}
-            onOpenPayments={openPayments}
-          />
-        ) : (
-          <Text style={styles.body}>
-            {type === "income" ? "Nothing came in" : "Nothing spent"} in {monthLabel(month)} yet.
-          </Text>
         )}
-      </View>
 
-      <View style={styles.card}>
-        <Text style={styles.title}>The last 6 months</Text>
-        <MonthBars months={data.months} series={IN_AND_OUT} currency={currency} />
-        <Text style={styles.label}>Savings rate</Text>
-        <View style={styles.rates}>
-          {data.months.map((one) => (
-            <View key={one.month} style={styles.rate}>
-              <Text style={styles.rateMonth}>{shortMonthLabel(one.month)}</Text>
-              <Text style={[styles.rateValue, one.savingsRate < 0 && { color: colours.bad }]}>
-                {one.savingsRate === null ? "—" : `${one.savingsRate}%`}
-              </Text>
-            </View>
-          ))}
-        </View>
-        <Text style={styles.hint}>“—” means nothing came in that month, so there’s no rate.</Text>
-      </View>
+        {/* "Safe to spend today" is about today, so it shows only for this month. */}
+        {month === thisMonth && (
+          <AllowanceCard inputs={data.allowance} currency={currency} today={today} onSaveKeepAside={saveKeepAside} />
+        )}
 
-      <View style={styles.card}>
-        <Text style={styles.title}>Subscriptions each month</Text>
-        <Text style={styles.hint}>What repeating payments actually charged, including ones you’ve since cancelled.</Text>
-        <MonthBars months={data.subscriptionMonths} series={SUBSCRIPTIONS} currency={currency} />
-      </View>
-
-      <View style={styles.card}>
-        <Text style={styles.title}>By tag</Text>
-        {data.tags.length > 0 ? (
-          <>
-            <LabelBars items={data.tags} currency={currency} colour="#0E7490" prefix="#" />
-            <Text style={styles.hint}>
-              A payment with two tags counts in both, so tags can add up to more than you spent.
+        <View style={styles.card}>
+          <View style={styles.totals}>
+            <Total label="Spent" value={formatMoney(summary.spent, currency)} />
+            <Total label="Received" value={formatMoney(summary.received, currency)} colour={colours.good} />
+            <Total
+              label="Saved"
+              value={formatMoney(summary.saved, currency)}
+              colour={summary.saved < 0 ? colours.bad : colours.ink}
+            />
+          </View>
+          <Text style={styles.body}>{savingsText(summary.savingsRate)}</Text>
+          <Pressable
+            style={({ pressed }) => [styles.link, pressed && styles.pressed]}
+            onPress={() => router.push("/subscriptions")}
+            accessibilityRole="link"
+          >
+            <Ionicons name="repeat" size={18} color={colours.accent} />
+            <Text style={styles.linkText}>
+              Subscriptions and bills: {formatMoney(data.subscriptionsMonthly, currency)} a month
             </Text>
-          </>
-        ) : (
-          <Text style={styles.body}>No tagged spending in {monthLabel(month)}.</Text>
-        )}
-      </View>
+            <Ionicons name="chevron-forward" size={18} color={colours.muted} />
+          </Pressable>
+        </View>
 
-      <View style={styles.card}>
-        <Text style={styles.title}>By payment method</Text>
-        {data.methods.length > 0 ? (
-          <LabelBars items={data.methods} currency={currency} />
-        ) : (
-          <Text style={styles.body}>Nothing spent in {monthLabel(month)}.</Text>
-        )}
-      </View>
+        <View style={styles.card}>
+          <Text style={styles.title}>{type === "income" ? "Where your money came from" : "Where your money went"}</Text>
+          <Segmented options={TYPES} value={type} onChange={setType} />
+          {breakdown.total > 0 ? (
+            <CategoryDonut
+              breakdown={breakdown}
+              currency={currency}
+              label={type === "income" ? "received" : "spent"}
+              onOpenPayments={openPayments}
+            />
+          ) : (
+            <Text style={styles.body}>
+              {type === "income" ? "Nothing came in" : "Nothing spent"} in {monthLabel(month)} yet.
+            </Text>
+          )}
+        </View>
+
+        <View style={styles.card}>
+          <Text style={styles.title}>The last 6 months</Text>
+          <MonthBars months={data.months} series={IN_AND_OUT} currency={currency} />
+          <Text style={styles.label}>Savings rate</Text>
+          <View style={styles.rates}>
+            {data.months.map((one) => (
+              <View key={one.month} style={styles.rate}>
+                <Text style={styles.rateMonth}>{shortMonthLabel(one.month)}</Text>
+                <Text style={[styles.rateValue, one.savingsRate < 0 && { color: colours.bad }]}>
+                  {one.savingsRate === null ? "—" : `${one.savingsRate}%`}
+                </Text>
+              </View>
+            ))}
+          </View>
+          <Text style={styles.hint}>“—” means nothing came in that month, so there’s no rate.</Text>
+        </View>
+
+        <View style={styles.card}>
+          <Text style={styles.title}>Subscriptions each month</Text>
+          <Text style={styles.hint}>What repeating payments actually charged, including ones you’ve since cancelled.</Text>
+          <MonthBars months={data.subscriptionMonths} series={SUBSCRIPTIONS} currency={currency} />
+        </View>
+
+        <View style={styles.card}>
+          <Text style={styles.title}>By tag</Text>
+          {data.tags.length > 0 ? (
+            <>
+              <LabelBars items={data.tags} currency={currency} colour="#0E7490" prefix="#" />
+              <Text style={styles.hint}>
+                A payment with two tags counts in both, so tags can add up to more than you spent.
+              </Text>
+            </>
+          ) : (
+            <Text style={styles.body}>No tagged spending in {monthLabel(month)}.</Text>
+          )}
+        </View>
+
+        <View style={styles.card}>
+          <Text style={styles.title}>By payment method</Text>
+          {data.methods.length > 0 ? (
+            <LabelBars items={data.methods} currency={currency} />
+          ) : (
+            <Text style={styles.body}>Nothing spent in {monthLabel(month)}.</Text>
+          )}
+        </View>
+      </Animated.View>
     </ScrollView>
   );
 }
@@ -237,6 +261,7 @@ function Total({ label, value, colour = colours.ink }) {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colours.ground },
   content: { padding: space.lg, gap: space.md, paddingBottom: space.xl * 2 },
+  stack: { gap: space.md },
   card: {
     backgroundColor: colours.surface,
     borderRadius: radius,
