@@ -37,6 +37,7 @@ test.each([
   ["   ", "only spaces"],
   ["a".repeat(CATEGORY_NAME_MAX + 1), "too long"],
   ["street FOOD", "already used (capital letters don't count)"],
+  ["  Groceries  ", "already used (spaces around it don't count)"],
 ])("%j is refused: %s", (name) => {
   expect(checkCategoryName(name, siblings).error).toEqual(expect.any(String));
 });
