@@ -32,6 +32,17 @@ export default function SettingsScreen() {
     <ScrollView ref={scroller} style={styles.screen} contentContainerStyle={styles.content}>
       <BackupCard onRestored={() => setRestores(restores + 1)} />
 
+      {/* Payments from your bank's CSV statement (step 8). */}
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>Bank statements</Text>
+        <ListLink
+          icon="document-text-outline"
+          title="Import bank statement"
+          hint="Read a CSV statement from your bank; you check every payment first"
+          onPress={() => router.push("/import")}
+        />
+      </View>
+
       <AppearanceCard />
 
       {/* The lists you can change yourself. */}

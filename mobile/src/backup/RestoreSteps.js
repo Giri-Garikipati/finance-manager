@@ -7,7 +7,7 @@ import { dateTimeLabel } from "../dates";
 import { radius, space, useColours, useStyles } from "../theme";
 import { openBackup, restoreBackup } from "./backup";
 import { countItems, readBackupData } from "./backupData";
-import { pickBackupFile } from "./backupFile";
+import { pickTextFile } from "../files/pickTextFile";
 import { BackupError, readHeader } from "./lock";
 import PasswordInput from "./PasswordInput";
 
@@ -65,7 +65,7 @@ export default function RestoreSteps({ visible, onClose, onRestored }) {
   async function chooseFile() {
     setError("");
     try {
-      const picked = await pickBackupFile();
+      const picked = await pickTextFile();
       if (!picked) return; // closed the picker
       if (picked.tooBig) {
         setError(`“${picked.name}” is too big to be a backup file.`);

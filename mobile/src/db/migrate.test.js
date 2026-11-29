@@ -376,3 +376,27 @@ test("a setting's name can only be used once", async () => {
 
   await expect(db.runAsync("INSERT INTO settings (key, value) VALUES ('keep_aside:INR', '1')")).rejects.toThrow();
 });
+// --- Change 7: import fingerprints ---
+
+test("upgrading from version 6 keeps every payment and setting; old payments have no fingerprint", async () => {
+  const db = await openMemoryDatabase();
+  await migrate(db, MIGRATIONS.slice(0, 6)); // a phone still on version 6
+  await insertPayment(db, taco());
+  await db.runAsync("INSERT INTO settings (key, value) VALUES ('keep_aside:INR', '300000')");
+
+  await migrate(db);
+
+  expect(await db.getFirstAsync("SELECT name, import_key FROM payments")).toEqual({ name: "Taco", import_key: null });
+  expect((await db.getFirstAsync("SELECT COUNT(*) AS n FROM settings")).n).toBe(1);
+});
+
+test("two payments can't share an import fingerprint, but any number can have none", async () => {
+  const db = await openMemoryDatabase();
+  await migrate(db);
+  await insertPayment(db, taco({ import_key: "2026-11-28|expense|34800|swiggy|1" }));
+
+  await expect(insertPayment(db, taco({ import_key: "2026-11-28|expense|34800|swiggy|1" }))).rejects.toThrow();
+  await insertPayment(db, taco({ import_key: "2026-11-28|expense|34800|swiggy|2" }));
+  await insertPayment(db, taco());
+  await insertPayment(db, taco());
+});

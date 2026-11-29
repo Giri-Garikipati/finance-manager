@@ -144,4 +144,17 @@ export const MIGRATIONS = [
       );
     `,
   },
+  {
+    version: 7,
+    description: "An import fingerprint on payments from bank statements",
+    sql: `
+      -- Payments imported from a bank statement get a fingerprint made from the row's date,
+      -- money in or out, amount and description (like "2026-11-28|expense|34800|swiggy|1").
+      -- Importing the same row again makes the same fingerprint, and this UNIQUE index
+      -- refuses it, so a statement imported twice never doubles your payments.
+      -- Payments you type in have none (empty), and empty values never clash.
+      ALTER TABLE payments ADD COLUMN import_key TEXT;
+      CREATE UNIQUE INDEX payments_one_per_import_key ON payments (import_key);
+    `,
+  },
 ];
