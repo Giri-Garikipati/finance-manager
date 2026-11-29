@@ -97,3 +97,12 @@ test("only real times written HH:MM count", () => {
   expect(["00:00", "09:05", "23:59"].every(isRealTime)).toBe(true);
   expect(["24:00", "9:05", "12:60", "", null, "noon"].some(isRealTime)).toBe(false);
 });
+
+test("saved times sort correctly as plain text because they're 24-hour with two-digit hours", () => {
+  const saved = ["21:10", "09:05", "13:00", "00:30"];
+  expect([...saved].sort()).toEqual(["00:30", "09:05", "13:00", "21:10"]); // the right order
+
+  // The way times are shown would sort wrongly as text: "9" comes after "1" and "2".
+  const shown = saved.map(timeLabel); // ["9:10 pm", "9:05 am", "1:00 pm", "12:30 am"]
+  expect([...shown].sort()).not.toEqual(["12:30 am", "9:05 am", "1:00 pm", "9:10 pm"]);
+});
