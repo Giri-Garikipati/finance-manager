@@ -17,27 +17,27 @@ import { currencySymbol, DEFAULT_CURRENCY, toAmountText } from "../money";
 import { checkEndDate, validateRecurring } from "../recurring/validateRecurring";
 import { cleanTagName, TAG_NAME_MAX, TAGS_PER_PAYMENT_MAX } from "../tags/tagRules";
 import { listTags } from "../tags/tagsDb";
-import { colours, radius, space } from "../theme";
+import { radius, space, useColours, useStyles } from "../theme";
 import { NAME_MAX, NOTE_MAX, validatePayment } from "./validatePayment";
 
 const TYPES = [
-  { value: "expense", label: "Expense", colour: colours.accent },
-  { value: "income", label: "Income", colour: colours.good },
+  { value: "expense", label: "Expense", colour: "accent" },
+  { value: "income", label: "Income", colour: "good" },
 ];
 
 // "Once" is a normal payment; the others set up a recurring payment.
 const REPEATS = [
-  { value: "once", label: "Once", colour: colours.muted },
-  { value: "weekly", label: "Weekly", colour: colours.accent },
-  { value: "monthly", label: "Monthly", colour: colours.accent },
-  { value: "yearly", label: "Yearly", colour: colours.accent },
+  { value: "once", label: "Once", colour: "muted" },
+  { value: "weekly", label: "Weekly", colour: "accent" },
+  { value: "monthly", label: "Monthly", colour: "accent" },
+  { value: "yearly", label: "Yearly", colour: "accent" },
 ];
 const REPEAT_UNITS = { weekly: "week", monthly: "month", yearly: "year" };
 
 // When changing a recurring payment: does it go on for ever, or stop after a month?
 const ENDS = [
-  { value: "never", label: "No end", colour: colours.muted },
-  { value: "month", label: "Ends in a month", colour: colours.accent },
+  { value: "never", label: "No end", colour: "muted" },
+  { value: "month", label: "Ends in a month", colour: "accent" },
 ];
 
 /**
@@ -65,6 +65,8 @@ export default function PaymentForm({
   header,
   children,
 }) {
+  const colours = useColours();
+  const styles = useStyles(makeStyles);
   const db = useSQLiteContext();
   const today = todayKey();
   const [repeat, setRepeat] = useState("once"); // "once", "weekly", "monthly" or "yearly"
@@ -386,6 +388,7 @@ export default function PaymentForm({
 
 /** A label above a field, and the error message below it when there is one. */
 function Field({ label, error, children }) {
+  const styles = useStyles(makeStyles);
   return (
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
@@ -395,7 +398,7 @@ function Field({ label, error, children }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colours) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colours.ground },
   content: { padding: space.lg, gap: space.lg, paddingBottom: space.xl * 2 },
   field: { gap: space.xs },
@@ -420,5 +423,5 @@ const styles = StyleSheet.create({
   tagAddText: { fontSize: 15, fontWeight: "600", color: colours.accent },
   button: { borderRadius: radius, paddingVertical: space.lg, alignItems: "center" },
   pressed: { opacity: 0.8 },
-  buttonText: { color: "#FFFFFF", fontSize: 17, fontWeight: "700" },
+  buttonText: { color: colours.onAccent, fontSize: 17, fontWeight: "700" },
 });

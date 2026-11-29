@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { addMonths, monthLabel } from "../dates";
-import { colours, space } from "../theme";
+import { space, useColours, useStyles } from "../theme";
 
 /**
  * Picks a month:   ‹   November 2026   ›
@@ -9,6 +9,8 @@ import { colours, space } from "../theme";
  * `month` and `thisMonth` are written like "2026-11".
  */
 export default function MonthSwitcher({ month, thisMonth, onChange }) {
+  const colours = useColours();
+  const styles = useStyles(makeStyles);
   return (
     <View style={styles.row}>
       <Pressable
@@ -42,7 +44,7 @@ export default function MonthSwitcher({ month, thisMonth, onChange }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colours) => StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center" },
   arrow: { padding: space.sm },
   middle: { flex: 1, alignItems: "center" },

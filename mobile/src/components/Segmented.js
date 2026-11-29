@@ -1,15 +1,18 @@
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
-import { colours, radius } from "../theme";
+import { paletteColour, radius, useColours, useStyles } from "../theme";
 
 /**
  * A row of choices where exactly one is picked, like  Expense | Income.
  * A coloured highlight slides to the picked one.
  *
- * options: [{ value: "expense", label: "Expense", colour: "#2D4BA8" }, ...]
+ * options: [{ value: "expense", label: "Expense", colour: "accent" }, ...]
+ *          colour: a palette name (see theme.js) or a colour like "#7C3AED"
  */
 export default function Segmented({ options, value, onChange }) {
+  const colours = useColours();
+  const styles = useStyles(makeStyles);
   // The switch's width, measured once it's on screen, so we know how far to slide.
   const [width, setWidth] = useState(0);
   const pickedIndex = Math.max(0, options.findIndex((option) => option.value === value));
@@ -33,7 +36,7 @@ export default function Segmented({ options, value, onChange }) {
           <Animated.View
             style={[
               styles.highlight,
-              { width: segmentWidth, backgroundColor: options[pickedIndex].colour },
+              { width: segmentWidth, backgroundColor: paletteColour(colours, options[pickedIndex].colour) },
               highlightStyle,
             ]}
           />
@@ -58,7 +61,7 @@ export default function Segmented({ options, value, onChange }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colours) => StyleSheet.create({
   track: {
     backgroundColor: colours.surface,
     borderRadius: radius,
@@ -70,5 +73,5 @@ const styles = StyleSheet.create({
   highlight: { position: "absolute", top: 0, bottom: 0, left: 0, borderRadius: radius - 4 },
   segment: { flex: 1, paddingVertical: 10, alignItems: "center" },
   label: { fontSize: 15, fontWeight: "600", color: colours.muted },
-  labelPicked: { color: "#FFFFFF" },
+  labelPicked: { color: colours.onAccent },
 });

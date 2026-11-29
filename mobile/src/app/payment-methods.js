@@ -6,7 +6,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Button from "../components/Button";
 import NameEditor from "../components/NameEditor";
 import { addMethod, deleteMethod, listMethods, METHOD_NAME_MAX, renameMethod } from "../methods/methodsDb";
-import { colours, radius, space } from "../theme";
+import { radius, space, useColours, useStyles } from "../theme";
 
 function paymentsText(count) {
   return `${count} ${count === 1 ? "payment" : "payments"}`;
@@ -14,6 +14,8 @@ function paymentsText(count) {
 
 // The Payment methods screen (opened from Settings): see, add, rename and delete methods.
 export default function PaymentMethodsScreen() {
+  const colours = useColours();
+  const styles = useStyles(makeStyles);
   const db = useSQLiteContext();
   const [methods, setMethods] = useState([]);
   // What the edit box is doing: null (closed), { adding: true }, or { method } to rename/delete.
@@ -99,7 +101,7 @@ export default function PaymentMethodsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colours) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colours.ground },
   content: { padding: space.lg, gap: space.md, paddingBottom: space.xl * 2 },
   hint: { fontSize: 13, color: colours.muted },

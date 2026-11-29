@@ -7,11 +7,13 @@ import Toast from "../../components/Toast";
 import PaymentForm from "../../payments/PaymentForm";
 import { deletePayment, getPayment, updatePayment } from "../../payments/paymentsDb";
 import { getRecurring } from "../../recurring/recurringDb";
-import { colours, radius, space } from "../../theme";
+import { radius, space, useColours, useStyles } from "../../theme";
 
 // Change or delete one payment. The file name "[id].js" means this screen opens for any
 // payment's number: tapping payment 57 in the history opens "/payment/57", and `id` is "57".
 export default function ChangePaymentScreen() {
+  const colours = useColours();
+  const styles = useStyles(makeStyles);
   const { id } = useLocalSearchParams();
   const db = useSQLiteContext();
   const router = useRouter();
@@ -120,7 +122,7 @@ export default function ChangePaymentScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colours) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colours.ground },
   padded: { padding: space.lg },
   card: {

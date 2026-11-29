@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { addDays, dayLabel } from "../dates";
-import { colours, radius, space } from "../theme";
+import { radius, space, useColours, useStyles } from "../theme";
 
 /**
  * Picks a date without a calendar:   ‹   Today, 29 Nov   ›
@@ -9,6 +9,8 @@ import { colours, radius, space } from "../theme";
  * `value` and `today` are dates like "2026-11-29".
  */
 export default function DateStepper({ value, today, onChange }) {
+  const colours = useColours();
+  const styles = useStyles(makeStyles);
   return (
     <View style={styles.row}>
       <Pressable
@@ -42,7 +44,7 @@ export default function DateStepper({ value, today, onChange }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colours) => StyleSheet.create({
   row: {
     flexDirection: "row",
     alignItems: "center",

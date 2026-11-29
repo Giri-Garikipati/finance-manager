@@ -1,13 +1,15 @@
 import { Stack } from "expo-router";
 import { SQLiteProvider } from "expo-sqlite";
 import { StatusBar } from "expo-status-bar";
+import ThemeProvider, { useScheme } from "../appearance/ThemeProvider";
 import { DATABASE_NAME, initDatabase } from "../db/database";
 import CatchUpOnReturn from "../recurring/CatchUpOnReturn";
-import { colours } from "../theme";
+import { useColours } from "../theme";
 
 // The frame around the whole app.
 // - SQLiteProvider opens the database, brings it up to date and adds the payments recurring
 //   payments owe (initDatabase) before any screen appears.
+// - ThemeProvider picks light or dark (your choice, or the phone's) for every screen.
 // - CatchUpOnReturn does that catch-up again whenever you come back to the app.
 // - The Stack holds screens like a pile of cards: the tabs at the bottom, and screens such
 //   as "change a payment" slid in on top, with a back arrow to return.
@@ -16,7 +18,21 @@ export default function RootLayout() {
   return (
     <SQLiteProvider databaseName={DATABASE_NAME} onInit={initDatabase}>
       <CatchUpOnReturn />
-      <StatusBar style="dark" />
+      <ThemeProvider>
+        <Screens />
+      </ThemeProvider>
+    </SQLiteProvider>
+  );
+}
+
+/** All the screens, coloured with the palette in use (so this sits inside ThemeProvider). */
+function Screens() {
+  const colours = useColours();
+  // The phone's status bar (clock, battery): dark icons on the light look, light on dark.
+  const scheme = useScheme();
+  return (
+    <>
+      <StatusBar style={scheme === "dark" ? "light" : "dark"} />
       <Stack
         screenOptions={{
           headerStyle: { backgroundColor: colours.surface },
@@ -33,6 +49,6 @@ export default function RootLayout() {
         <Stack.Screen name="tags" options={{ title: "Tags", headerBackTitle: "Back" }} />
         <Stack.Screen name="recurring/[id]" options={{ title: "Repeating payment", headerBackTitle: "Back" }} />
       </Stack>
-    </SQLiteProvider>
+    </>
   );
 }

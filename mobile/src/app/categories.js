@@ -9,11 +9,11 @@ import CategoryEditor from "../categories/CategoryEditor";
 import { groupCategories } from "../categories/tree";
 import Button from "../components/Button";
 import Segmented from "../components/Segmented";
-import { colours, radius, space } from "../theme";
+import { radius, space, useColours, useStyles } from "../theme";
 
 const TYPES = [
-  { value: "expense", label: "Spending", colour: colours.accent },
-  { value: "income", label: "Income", colour: colours.good },
+  { value: "expense", label: "Spending", colour: "accent" },
+  { value: "income", label: "Income", colour: "good" },
 ];
 
 function count(number, one, many) {
@@ -22,6 +22,8 @@ function count(number, one, many) {
 
 // The Categories screen (opened from Settings): see, add, rename and delete categories.
 export default function CategoriesScreen() {
+  const colours = useColours();
+  const styles = useStyles(makeStyles);
   const db = useSQLiteContext();
   const [type, setType] = useState("expense");
   const [categories, setCategories] = useState([]);
@@ -124,7 +126,7 @@ export default function CategoriesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colours) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colours.ground },
   content: { padding: space.lg, gap: space.md, paddingBottom: space.xl * 2 },
   hint: { fontSize: 13, color: colours.muted },

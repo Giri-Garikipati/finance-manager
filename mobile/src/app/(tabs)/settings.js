@@ -3,14 +3,18 @@ import Constants from "expo-constants";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { APPEARANCE_CHOICES } from "../../appearance/appearance";
+import { useAppearance } from "../../appearance/ThemeProvider";
 import BackupCard from "../../backup/BackupCard";
+import Segmented from "../../components/Segmented";
 import TestDataCard from "../../payments/TestDataCard";
-import { colours, radius, space } from "../../theme";
+import { radius, space, useColours, useStyles } from "../../theme";
 
 // Android's update number from app.json (it goes up by 1 with every release).
 const versionCode = Constants.expoConfig?.android?.versionCode;
 
 export default function SettingsScreen() {
+  const styles = useStyles(makeStyles);
   const router = useRouter();
   // Goes up by one after a restore. TestDataCard's `key` changes with it, which makes React
   // build that card afresh, so it counts the restored payments.
@@ -27,6 +31,8 @@ export default function SettingsScreen() {
   return (
     <ScrollView ref={scroller} style={styles.screen} contentContainerStyle={styles.content}>
       <BackupCard onRestored={() => setRestores(restores + 1)} />
+
+      <AppearanceCard />
 
       {/* The lists you can change yourself. */}
       <View style={styles.card}>
@@ -71,8 +77,29 @@ export default function SettingsScreen() {
   );
 }
 
+/** Light or dark: "Follow phone" (the default), Light or Dark. It changes straight away. */
+function AppearanceCard() {
+  const styles = useStyles(makeStyles);
+  const { appearance, choose } = useAppearance();
+  return (
+    <View style={[styles.card, styles.appearance]}>
+      <Text style={styles.aboutTitle}>Appearance</Text>
+      <Segmented
+        options={APPEARANCE_CHOICES.map((choice) => ({ ...choice, colour: "accent" }))}
+        value={appearance}
+        onChange={choose}
+      />
+      <Text style={styles.linkHint}>
+        {appearance === "system" ? "Light or dark, the same as your phone." : `Always ${appearance}, whatever your phone uses.`}
+      </Text>
+    </View>
+  );
+}
+
 /** One row in "Your lists", opening that list's screen. */
 function ListLink({ icon, title, hint, onPress }) {
+  const colours = useColours();
+  const styles = useStyles(makeStyles);
   return (
     <Pressable
       style={({ pressed }) => [styles.link, pressed && styles.pressed]}
@@ -89,7 +116,7 @@ function ListLink({ icon, title, hint, onPress }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colours) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colours.ground },
   content: { padding: space.lg, gap: space.md },
   card: {
@@ -111,6 +138,7 @@ const styles = StyleSheet.create({
   },
   pressed: { backgroundColor: colours.ground },
   about: { padding: space.lg, gap: space.xs },
+  appearance: { padding: space.lg, gap: space.sm },
   aboutTitle: { fontSize: 16, fontWeight: "700", color: colours.ink },
   text: { flex: 1, minWidth: 0 },
   linkTitle: { fontSize: 16, fontWeight: "600", color: colours.ink },

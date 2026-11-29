@@ -6,7 +6,7 @@ import { resetReminderForTesting } from "../backup/reminder";
 import Button from "../components/Button";
 import { todayKey } from "../dates";
 import { countRecurring, deleteAllRecurring } from "../recurring/recurringDb";
-import { colours, radius, space } from "../theme";
+import { radius, space, useColours, useStyles } from "../theme";
 import { countPayments, deleteAllPayments } from "./paymentsDb";
 import { loadSamplePayments } from "./samplePayments";
 
@@ -19,6 +19,8 @@ function plural(count, one, many) {
  * The Settings screen shows this card only in the preview (__DEV__), never on your phone.
  */
 export default function TestDataCard() {
+  const colours = useColours();
+  const styles = useStyles(makeStyles);
   const db = useSQLiteContext();
   const [count, setCount] = useState(null);
   const [recurringCount, setRecurringCount] = useState(0);
@@ -103,7 +105,7 @@ export default function TestDataCard() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colours) => StyleSheet.create({
   card: {
     backgroundColor: colours.surface,
     borderRadius: radius,

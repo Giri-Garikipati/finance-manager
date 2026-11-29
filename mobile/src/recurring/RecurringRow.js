@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { dayLabel } from "../dates";
 import { formatMoney } from "../money";
-import { colours, space } from "../theme";
+import { space, useStyles } from "../theme";
 
 const FREQUENCY_LABELS = { weekly: "Weekly", monthly: "Monthly", yearly: "Yearly" };
 const UNITS = { weekly: "week", monthly: "month", yearly: "year" };
@@ -19,6 +19,7 @@ export function scheduleText(item, today) {
  * Tapping it opens its own screen (onPress).
  */
 export default function RecurringRow({ item, today, onPress }) {
+  const styles = useStyles(makeStyles);
   const income = item.type === "income";
   const amount = formatMoney(item.amount_minor, item.currency);
   return (
@@ -46,7 +47,7 @@ export default function RecurringRow({ item, today, onPress }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colours) => StyleSheet.create({
   row: {
     flexDirection: "row",
     alignItems: "center",

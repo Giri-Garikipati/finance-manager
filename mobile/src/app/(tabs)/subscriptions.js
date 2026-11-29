@@ -7,12 +7,13 @@ import { formatMoney } from "../../money";
 import { listRecurring } from "../../recurring/recurringDb";
 import RecurringRow from "../../recurring/RecurringRow";
 import { summarise } from "../../recurring/summary";
-import { colours, radius, space } from "../../theme";
+import { radius, space, useStyles } from "../../theme";
 
 // The Subscriptions tab: everything that repeats, what it costs a month and a year, grouped
 // by kind (each one's category), plus regular income, and anything paused or cancelled.
 // Tapping one opens its own screen (app/recurring/[id].js).
 export default function SubscriptionsScreen() {
+  const styles = useStyles(makeStyles);
   const db = useSQLiteContext();
   const router = useRouter();
   const today = todayKey();
@@ -85,6 +86,7 @@ export default function SubscriptionsScreen() {
 
 /** A heading with a total on the right, and a card of recurring payments under it. */
 function Group({ title, total, items, today, onOpen }) {
+  const styles = useStyles(makeStyles);
   return (
     <View style={styles.group}>
       <View style={styles.groupHeader}>
@@ -102,7 +104,7 @@ function Group({ title, total, items, today, onOpen }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colours) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colours.ground },
   content: { padding: space.lg, gap: space.lg, paddingBottom: space.xl * 2 },
   section: { gap: space.lg },

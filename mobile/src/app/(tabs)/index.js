@@ -27,24 +27,26 @@ import { DEFAULT_CURRENCY, formatMoney } from "../../money";
 import { UNCATEGORISED } from "../../payments/paymentsDb";
 import { listRecurring } from "../../recurring/recurringDb";
 import { summarise } from "../../recurring/summary";
-import { colours, radius, space } from "../../theme";
+import { paletteColour, radius, space, useColours, useStyles } from "../../theme";
 
 const TYPES = [
-  { value: "expense", label: "Spending", colour: colours.accent },
-  { value: "income", label: "Income", colour: colours.good },
+  { value: "expense", label: "Spending", colour: "accent" },
+  { value: "income", label: "Income", colour: "good" },
 ];
 
 // What the bars in the six-month charts show.
 const IN_AND_OUT = [
-  { key: "received", label: "Received", colour: colours.good },
-  { key: "spent", label: "Spent", colour: colours.accent },
+  { key: "received", label: "Received", colour: "good" },
+  { key: "spent", label: "Spent", colour: "accent" },
 ];
-const SUBSCRIPTIONS = [{ key: "total", label: "Subscriptions", colour: "#7C3AED" }];
+const SUBSCRIPTIONS = [{ key: "total", label: "Subscriptions", colour: "purple" }];
 
 // The Home tab: the dashboard for one month. What came in and went out, how much you
 // kept, what subscriptions cost, where the money went by category, tag and payment
 // method, and the six months up to the chosen one.
 export default function HomeScreen() {
+  const colours = useColours();
+  const styles = useStyles(makeStyles);
   const db = useSQLiteContext();
   const router = useRouter();
   const thisMonth = monthOf(todayKey());
@@ -220,7 +222,7 @@ export default function HomeScreen() {
           <Text style={styles.title}>By tag</Text>
           {data.tags.length > 0 ? (
             <>
-              <LabelBars items={data.tags} currency={currency} colour="#0E7490" prefix="#" />
+              <LabelBars items={data.tags} currency={currency} colour="teal" prefix="#" />
               <Text style={styles.hint}>
                 A payment with two tags counts in both, so tags can add up to more than you spent.
               </Text>
@@ -250,18 +252,20 @@ function savingsText(rate) {
   return `You spent ${-rate}% more than came in.`;
 }
 
-function Total({ label, value, colour = colours.ink }) {
+function Total({ label, value, colour = "ink" }) {
+  const colours = useColours();
+  const styles = useStyles(makeStyles);
   return (
     <View style={styles.total}>
       <Text style={styles.totalLabel}>{label}</Text>
-      <Text style={[styles.totalValue, { color: colour }]} numberOfLines={1} adjustsFontSizeToFit>
+      <Text style={[styles.totalValue, { color: paletteColour(colours, colour) }]} numberOfLines={1} adjustsFontSizeToFit>
         {value}
       </Text>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colours) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colours.ground },
   content: { padding: space.lg, gap: space.md, paddingBottom: space.xl * 2 },
   stack: { gap: space.md },

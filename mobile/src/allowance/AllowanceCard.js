@@ -6,18 +6,17 @@ import Button from "../components/Button";
 import Segmented from "../components/Segmented";
 import { dayLabel, monthDays, monthOf } from "../dates";
 import { formatMoney, toAmountText } from "../money";
-import { colours, radius, space } from "../theme";
+import { radius, space, useColours, useStyles } from "../theme";
 import { dailyAllowance, monthParts, parseBudget, parseKeepAside } from "./allowance";
 
-// The colours of the month bar, one per piece of the month's money.
+// The month bar's pieces, each with its palette colour (barSpent... in theme.js).
 const PIECES = [
-  { key: "spent", label: "Spent", colour: "#A3ACB9" },
-  { key: "due", label: "Bills due", colour: "#E39B2D" },
-  { key: "aside", label: "Kept aside", colour: "#7C3AED" },
-  { key: "today", label: "Today", colour: "#2E9C84" },
-  { key: "later", label: "Other days", colour: "#A8DACF" },
+  { key: "spent", label: "Spent", colour: "barSpent" },
+  { key: "due", label: "Bills due", colour: "barDue" },
+  { key: "aside", label: "Kept aside", colour: "barAside" },
+  { key: "today", label: "Today", colour: "barToday" },
+  { key: "later", label: "Other days", colour: "barLater" },
 ];
-const SPENT_TODAY_COLOUR = colours.good; // the part of today's piece already spent
 
 /**
  * "Safe to spend today": how much you can spend today, how much of it is left, and (tap
@@ -28,6 +27,8 @@ const SPENT_TODAY_COLOUR = colours.good; // the part of today's piece already sp
  * onSaveStart({ budget, keepAside }): saves the budget (null for none) and keep-aside amount
  */
 export default function AllowanceCard({ inputs, currency, today, onSaveStart }) {
+  const colours = useColours();
+  const styles = useStyles(makeStyles);
   const [showHow, setShowHow] = useState(false);
   const [editing, setEditing] = useState(false);
   const money = (amount) => formatMoney(amount, currency);
@@ -89,6 +90,7 @@ export default function AllowanceCard({ inputs, currency, today, onSaveStart }) 
 
 /** The coloured bar and the four lines: money − spent or due = left ÷ days = each day. */
 function HowItsWorkedOut({ inputs, today, money }) {
+  const styles = useStyles(makeStyles);
   const parts = monthParts(inputs);
   const { left, perDay } = dailyAllowance(inputs);
   const plain = (amount) => short(money(amount));
@@ -144,6 +146,8 @@ function HowItsWorkedOut({ inputs, today, money }) {
  * today's piece, the darker part is what you've already spent today.
  */
 function MonthBar({ parts, spentToday }) {
+  const colours = useColours();
+  const styles = useStyles(makeStyles);
   const shown = PIECES.filter((piece) => parts[piece.key] > 0);
   if (shown.length === 0) return null;
   const spentShare = parts.today > 0 ? Math.min(spentToday / parts.today, 1) : 0;
@@ -151,7 +155,7 @@ function MonthBar({ parts, spentToday }) {
     <View style={styles.barArea}>
       <View style={styles.bar}>
         {shown.map((piece) => (
-          <View key={piece.key} style={[styles.piece, { flex: parts[piece.key], backgroundColor: piece.colour }]}>
+          <View key={piece.key} style={[styles.piece, { flex: parts[piece.key], backgroundColor: colours[piece.colour] }]}>
             {piece.key === "today" && spentShare > 0 && (
               <View style={[styles.spentToday, { width: `${spentShare * 100}%` }]} />
             )}
@@ -161,7 +165,7 @@ function MonthBar({ parts, spentToday }) {
       <View style={styles.legend}>
         {shown.map((piece) => (
           <View key={piece.key} style={styles.legendItem}>
-            <View style={[styles.swatch, { backgroundColor: piece.colour }]} />
+            <View style={[styles.swatch, { backgroundColor: colours[piece.colour] }]} />
             <Text style={styles.legendText}>{piece.label}</Text>
           </View>
         ))}
@@ -172,6 +176,7 @@ function MonthBar({ parts, spentToday }) {
 
 /** One line of the sum: a sign (− = ÷), a title with a short "made of" line, an amount. */
 function SumLine({ sign, title, detail, amount, tone }) {
+  const styles = useStyles(makeStyles);
   const toneStyle = tone === "good" ? styles.good : tone === "bad" ? styles.bad : null;
   return (
     <View style={styles.sumLine}>
@@ -187,6 +192,8 @@ function SumLine({ sign, title, detail, amount, tone }) {
 
 /** Choosing where the month's money starts: money coming in (plus keep-aside) or a budget. */
 function StartEditor({ inputs, onSave, onCancel }) {
+  const colours = useColours();
+  const styles = useStyles(makeStyles);
   const [mode, setMode] = useState(inputs.budget ? "budget" : "income");
   const [budgetText, setBudgetText] = useState(inputs.budget ? toAmountText(inputs.budget) : "");
   const [keepText, setKeepText] = useState(inputs.keepAside > 0 ? toAmountText(inputs.keepAside) : "");
@@ -293,6 +300,7 @@ function startText(inputs, money) {
 
 /** The bar under "Spent today", growing smoothly to how much of today's amount is spent. */
 function Progress({ fraction, over }) {
+  const styles = useStyles(makeStyles);
   const [width, setWidth] = useState(0);
   const filled = useSharedValue(0);
   useEffect(() => {
@@ -306,7 +314,7 @@ function Progress({ fraction, over }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colours) => StyleSheet.create({
   card: {
     backgroundColor: colours.surface,
     borderRadius: radius,
@@ -331,7 +339,7 @@ const styles = StyleSheet.create({
   barArea: { gap: space.sm },
   bar: { flexDirection: "row", height: 20, borderRadius: 6, overflow: "hidden", gap: 2 },
   piece: { minWidth: 4, overflow: "hidden" },
-  spentToday: { position: "absolute", top: 0, bottom: 0, left: 0, backgroundColor: SPENT_TODAY_COLOUR },
+  spentToday: { position: "absolute", top: 0, bottom: 0, left: 0, backgroundColor: colours.barSpentToday },
   legend: { flexDirection: "row", flexWrap: "wrap", columnGap: space.md, rowGap: space.xs },
   legendItem: { flexDirection: "row", alignItems: "center", gap: space.xs },
   swatch: { width: 10, height: 10, borderRadius: 3 },

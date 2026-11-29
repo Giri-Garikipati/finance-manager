@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { colours, space } from "../theme";
+import { space, useColours, useStyles } from "../theme";
 
 /**
  * Tappable chips to choose from, like   Cash   UPI   Debit card .
@@ -11,6 +11,8 @@ import { colours, space } from "../theme";
  * selectedIds: the ids that are picked
  */
 export default function ChoiceChips({ options, selectedIds, onToggle }) {
+  const colours = useColours();
+  const styles = useStyles(makeStyles);
   return (
     <View style={styles.wrap}>
       {options.map((option) => {
@@ -24,7 +26,7 @@ export default function ChoiceChips({ options, selectedIds, onToggle }) {
             aria-checked={picked}
             accessibilityLabel={option.label}
           >
-            {picked && <Ionicons name="checkmark" size={16} color="#FFFFFF" />}
+            {picked && <Ionicons name="checkmark" size={16} color={colours.onAccent} />}
             <Text style={[styles.text, picked && styles.pickedText]}>{option.label}</Text>
           </Pressable>
         );
@@ -33,7 +35,7 @@ export default function ChoiceChips({ options, selectedIds, onToggle }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colours) => StyleSheet.create({
   wrap: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
   chip: {
     flexDirection: "row",
@@ -49,5 +51,5 @@ const styles = StyleSheet.create({
   picked: { backgroundColor: colours.accent, borderColor: colours.accent },
   pressed: { opacity: 0.8 },
   text: { fontSize: 14, fontWeight: "600", color: colours.ink },
-  pickedText: { color: "#FFFFFF" },
+  pickedText: { color: colours.onAccent },
 });

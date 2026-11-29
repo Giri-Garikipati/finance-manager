@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { formatMoney } from "../money";
-import { colours, radius, space } from "../theme";
+import { paletteColour, radius, space, useColours, useStyles } from "../theme";
 
 /**
  * A list of amounts with a bar under each, for tags and payment methods. The bars grow
@@ -11,7 +11,9 @@ import { colours, radius, space } from "../theme";
  *
  * items: [{ name, total, share, count }], largest first; prefix: shown before names ("#")
  */
-export default function LabelBars({ items, currency, colour = colours.accent, prefix = "" }) {
+export default function LabelBars({ items, currency, colour = "accent", prefix = "" }) {
+  const colours = useColours();
+  const styles = useStyles(makeStyles);
   const [trackWidth, setTrackWidth] = useState(0); // measured once it's on screen
   const largest = items[0]?.total ?? 0;
 
@@ -27,7 +29,7 @@ export default function LabelBars({ items, currency, colour = colours.accent, pr
             <Text style={styles.amount}>{formatMoney(item.total, currency)}</Text>
             <Text style={styles.share}>{item.share === null ? "—" : `${item.share}%`}</Text>
           </View>
-          <Bar length={largest > 0 ? (trackWidth * item.total) / largest : 0} colour={colour} />
+          <Bar length={largest > 0 ? (trackWidth * item.total) / largest : 0} colour={paletteColour(colours, colour)} />
         </View>
       ))}
     </View>
@@ -36,6 +38,7 @@ export default function LabelBars({ items, currency, colour = colours.accent, pr
 
 /** One bar, animating from its old length to `length` (in pixels). */
 function Bar({ length, colour }) {
+  const styles = useStyles(makeStyles);
   const width = useSharedValue(0);
   useEffect(() => {
     width.value = withTiming(length, { duration: 600 });
@@ -48,7 +51,7 @@ function Bar({ length, colour }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colours) => StyleSheet.create({
   list: { gap: space.md },
   item: { gap: space.xs },
   row: { flexDirection: "row", alignItems: "center", gap: space.sm },

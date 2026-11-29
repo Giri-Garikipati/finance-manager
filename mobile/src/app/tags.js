@@ -6,7 +6,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import NameEditor from "../components/NameEditor";
 import { TAG_NAME_MAX } from "../tags/tagRules";
 import { deleteTag, listTags, renameTag } from "../tags/tagsDb";
-import { colours, radius, space } from "../theme";
+import { radius, space, useColours, useStyles } from "../theme";
 
 function paymentsText(count) {
   return `${count} ${count === 1 ? "payment" : "payments"}`;
@@ -15,6 +15,8 @@ function paymentsText(count) {
 // The Tags screen (opened from Settings): rename or delete tags. New tags are added on a
 // payment's form, where they're used.
 export default function TagsScreen() {
+  const colours = useColours();
+  const styles = useStyles(makeStyles);
   const db = useSQLiteContext();
   const [tags, setTags] = useState([]);
   const [editing, setEditing] = useState(null); // the tag in the edit box, or null
@@ -95,7 +97,7 @@ export default function TagsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colours) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colours.ground },
   content: { padding: space.lg, gap: space.md, paddingBottom: space.xl * 2 },
   hint: { fontSize: 13, color: colours.muted },

@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { formatMoney } from "../money";
-import { colours, space } from "../theme";
+import { space, useColours, useStyles } from "../theme";
 
 /**
  * One payment in the history: name on the left with its category (and note, if any)
@@ -9,6 +9,8 @@ import { colours, space } from "../theme";
  * this month's Netflix) gets a small repeat symbol.
  */
 export default function PaymentRow({ payment, onPress }) {
+  const colours = useColours();
+  const styles = useStyles(makeStyles);
   const income = payment.type === "income";
   const repeats = payment.recurring_payment_id != null;
   const amount = formatMoney(payment.amount_minor, payment.currency);
@@ -43,7 +45,7 @@ export default function PaymentRow({ payment, onPress }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colours) => StyleSheet.create({
   row: {
     flexDirection: "row",
     alignItems: "center",

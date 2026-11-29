@@ -17,7 +17,7 @@ import {
   updateRecurring,
 } from "../../recurring/recurringDb";
 import { scheduleText } from "../../recurring/RecurringRow";
-import { colours, radius, space } from "../../theme";
+import { radius, space, useColours, useStyles } from "../../theme";
 
 const UNITS = { weekly: "week", monthly: "month", yearly: "year" };
 
@@ -28,6 +28,8 @@ function paymentsText(count) {
 // One recurring payment ("/recurring/3"): change it, pause or resume it, cancel it for good,
 // or delete it, and see the payments it has added so far.
 export default function RecurringScreen() {
+  const colours = useColours();
+  const styles = useStyles(makeStyles);
   const { id } = useLocalSearchParams();
   const db = useSQLiteContext();
   const router = useRouter();
@@ -213,7 +215,7 @@ export default function RecurringScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colours) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colours.ground },
   padded: { padding: space.lg },
   content: { padding: space.lg, gap: space.lg, paddingBottom: space.xl * 2 },

@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import ChoiceChips from "../components/ChoiceChips";
-import { colours, space } from "../theme";
+import { space, useStyles } from "../theme";
 import { groupCategories, sortByUse } from "./tree";
 
 /**
@@ -15,6 +15,7 @@ import { groupCategories, sortByUse } from "./tree";
  * onPick(category or null), onSearch()
  */
 export default function CategoryChips({ categories, type, selected, onPick, onSearch }) {
+  const styles = useStyles(makeStyles);
   const mains = sortByUse(groupCategories(categories, type));
   // Which main category is picked: the picked one itself, or the main one of a sub-category.
   const pickedRow = selected ? categories.find((category) => category.id === selected.id) : null;
@@ -57,7 +58,7 @@ export default function CategoryChips({ categories, type, selected, onPick, onSe
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colours) => StyleSheet.create({
   wrap: { gap: space.sm },
   subs: { gap: space.sm, paddingTop: space.xs },
   label: { fontSize: 13, fontWeight: "600", color: colours.muted },

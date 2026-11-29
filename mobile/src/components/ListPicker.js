@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { colours, radius, space } from "../theme";
+import { radius, space, useColours, useStyles } from "../theme";
 
 /**
  * A short list that slides up from the bottom of the screen, to pick one item
@@ -9,6 +9,8 @@ import { colours, radius, space } from "../theme";
  * options: [{ key, label, selected, onPress }]
  */
 export default function ListPicker({ visible, title, options, onClose }) {
+  const colours = useColours();
+  const styles = useStyles(makeStyles);
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View style={styles.backdrop}>
@@ -39,8 +41,8 @@ export default function ListPicker({ visible, title, options, onClose }) {
   );
 }
 
-const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: "rgba(20, 32, 43, 0.4)", justifyContent: "flex-end" },
+const makeStyles = (colours) => StyleSheet.create({
+  backdrop: { flex: 1, backgroundColor: colours.backdrop, justifyContent: "flex-end" },
   sheet: {
     maxHeight: "70%",
     backgroundColor: colours.surface,

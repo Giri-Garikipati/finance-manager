@@ -2,7 +2,7 @@ import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { BarChart } from "react-native-gifted-charts";
 import { shortMonthLabel } from "../dates";
-import { colours, space } from "../theme";
+import { paletteColour, space, useColours, useStyles } from "../theme";
 import { compactMoney } from "./numbers";
 
 const Y_LABEL_WIDTH = 44; // room for the side labels like "₹15k"
@@ -18,13 +18,15 @@ const Y_LABEL_WIDTH = 44; // room for the side labels like "₹15k"
  * elsewhere still comes from the exact paise.
  */
 export default function MonthBars({ months, series, currency }) {
+  const colours = useColours();
+  const styles = useStyles(makeStyles);
   const [width, setWidth] = useState(0); // measured once it's on screen
   const barWidth = series.length === 1 ? 20 : 11;
 
   const data = months.flatMap((month) =>
     series.map((one, index) => ({
       value: month[one.key] / 100,
-      frontColor: one.colour,
+      frontColor: paletteColour(colours, one.colour),
       // The month's name sits under the first bar of its group; bars in a group touch.
       ...(index === 0 ? { label: shortMonthLabel(month.month), labelWidth: barWidth * series.length + 8 } : {}),
       ...(index < series.length - 1 ? { spacing: 2 } : {}),
@@ -61,7 +63,7 @@ export default function MonthBars({ months, series, currency }) {
         <View style={styles.legend}>
           {series.map((one) => (
             <View key={one.key} style={styles.legendItem}>
-              <View style={[styles.swatch, { backgroundColor: one.colour }]} />
+              <View style={[styles.swatch, { backgroundColor: paletteColour(colours, one.colour) }]} />
               <Text style={styles.legendText}>{one.label}</Text>
             </View>
           ))}
@@ -71,7 +73,7 @@ export default function MonthBars({ months, series, currency }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colours) => StyleSheet.create({
   axis: { fontSize: 11, color: colours.muted },
   legend: { flexDirection: "row", gap: space.lg, paddingTop: space.sm },
   legendItem: { flexDirection: "row", alignItems: "center", gap: space.xs },

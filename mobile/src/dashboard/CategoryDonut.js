@@ -4,12 +4,11 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { PieChart } from "react-native-gifted-charts";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { formatMoney } from "../money";
-import { colours, space } from "../theme";
+import { space, useColours, useStyles } from "../theme";
 
 // One colour per slice, largest category first; anything after these shares the grey
 // "Other categories" slice, so the ring stays readable.
-const SLICE_COLOURS = ["#2D4BA8", "#0F6B5E", "#C2410C", "#7C3AED", "#B45309", "#0E7490"];
-const OTHER_COLOUR = "#94A3B8";
+// (colours.slices and colours.sliceOther in theme.js, lighter in dark mode).
 
 /**
  * A donut chart (a ring split into slices) of where money went, with a list under it.
@@ -20,17 +19,19 @@ const OTHER_COLOUR = "#94A3B8";
  * onOpenPayments({ id, label }): opens the Payments tab filtered to that category
  */
 export default function CategoryDonut({ breakdown, currency, label, onOpenPayments }) {
+  const colours = useColours();
+  const styles = useStyles(makeStyles);
   const [openId, setOpenId] = useState(undefined); // the main category whose details are shown
   const { total, mains } = breakdown;
-  const colourOf = (index) => SLICE_COLOURS[index] ?? OTHER_COLOUR;
+  const colourOf = (index) => colours.slices[index] ?? colours.sliceOther;
 
-  const slices = mains.slice(0, SLICE_COLOURS.length).map((main, index) => ({
+  const slices = mains.slice(0, colours.slices.length).map((main, index) => ({
     value: main.total,
     color: colourOf(index),
     focused: main.id === openId, // the open category's slice stands out a little
   }));
-  const rest = mains.slice(SLICE_COLOURS.length).reduce((sum, main) => sum + main.total, 0);
-  if (rest > 0) slices.push({ value: rest, color: OTHER_COLOUR });
+  const rest = mains.slice(colours.slices.length).reduce((sum, main) => sum + main.total, 0);
+  if (rest > 0) slices.push({ value: rest, color: colours.sliceOther });
 
   return (
     <View style={styles.wrap}>
@@ -101,6 +102,7 @@ export default function CategoryDonut({ breakdown, currency, label, onOpenPaymen
 }
 
 function Detail({ name, amount }) {
+  const styles = useStyles(makeStyles);
   return (
     <View style={styles.detail}>
       <Text style={styles.detailName} numberOfLines={1}>
@@ -111,7 +113,7 @@ function Detail({ name, amount }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colours) => StyleSheet.create({
   wrap: { gap: space.xs },
   chart: { alignItems: "center", paddingVertical: space.md },
   center: { alignItems: "center" },

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Modal, StyleSheet, Text, TextInput, View } from "react-native";
-import { colours, radius, space } from "../theme";
+import { radius, space, useColours, useStyles } from "../theme";
 import Button from "./Button";
 
 /**
@@ -18,6 +18,8 @@ import Button from "./Button";
  * onClose:     closes the box without saving
  */
 export default function NameEditor({ visible, title, initialName = "", maxLength, saveLabel, onSave, deletion, onClose }) {
+  const colours = useColours();
+  const styles = useStyles(makeStyles);
   const [name, setName] = useState(initialName);
   const [error, setError] = useState("");
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -94,10 +96,10 @@ export default function NameEditor({ visible, title, initialName = "", maxLength
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colours) => StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: "rgba(20, 32, 43, 0.4)",
+    backgroundColor: colours.backdrop,
     justifyContent: "center",
     padding: space.lg,
   },

@@ -2,7 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useSQLiteContext } from "expo-sqlite";
 import { useEffect, useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import { colours, radius, space } from "../theme";
+import { radius, space, useColours, useStyles } from "../theme";
 import { listCategories } from "./categoriesDb";
 import { categoryLabel, groupCategories, searchCategories } from "./tree";
 
@@ -17,6 +17,8 @@ import { categoryLabel, groupCategories, searchCategories } from "./tree";
  * onPick:       called with the chosen category ({ id, name, type, parent_name, ... })
  */
 export default function CategoryPicker({ visible, title, types, extraChoices = [], selectedId, onPick, onClose }) {
+  const colours = useColours();
+  const styles = useStyles(makeStyles);
   const db = useSQLiteContext();
   const [categories, setCategories] = useState([]);
   const [search, setSearch] = useState("");
@@ -103,6 +105,8 @@ export default function CategoryPicker({ visible, title, types, extraChoices = [
 
 /** One row in the list. Main categories are bold; sub-categories are moved in a little. */
 function Choice({ label, selected, onPress, main = false, sub = false }) {
+  const colours = useColours();
+  const styles = useStyles(makeStyles);
   return (
     <Pressable
       onPress={onPress}
@@ -118,8 +122,8 @@ function Choice({ label, selected, onPress, main = false, sub = false }) {
   );
 }
 
-const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: "rgba(20, 32, 43, 0.4)", justifyContent: "flex-end" },
+const makeStyles = (colours) => StyleSheet.create({
+  backdrop: { flex: 1, backgroundColor: colours.backdrop, justifyContent: "flex-end" },
   sheet: {
     height: "85%",
     backgroundColor: colours.surface,

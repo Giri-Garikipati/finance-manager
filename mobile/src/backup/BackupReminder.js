@@ -2,7 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { StyleSheet, Text, View } from "react-native";
 import Animated, { FadeInDown, FadeOut } from "react-native-reanimated";
 import Button from "../components/Button";
-import { colours, radius, space } from "../theme";
+import { radius, space, useColours, useStyles } from "../theme";
 
 /**
  * The banner at the top of Home when a backup is due.
@@ -10,6 +10,8 @@ import { colours, radius, space } from "../theme";
  * onBackUp: "Back up now"; onNotNow: hide it until tomorrow.
  */
 export default function BackupReminder({ reminder, onBackUp, onNotNow }) {
+  const colours = useColours();
+  const styles = useStyles(makeStyles);
   const title =
     reminder.kind === "never"
       ? "You haven’t made a backup yet"
@@ -41,12 +43,12 @@ export default function BackupReminder({ reminder, onBackUp, onNotNow }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colours) => StyleSheet.create({
   banner: {
-    backgroundColor: "#FDF1E9", // a pale version of the warning colour
+    backgroundColor: colours.warnSoft, // a pale version of the warning colour
     borderRadius: radius,
     borderWidth: 1,
-    borderColor: "#F2C9AE",
+    borderColor: colours.warnLine,
     padding: space.lg,
     gap: space.md,
   },

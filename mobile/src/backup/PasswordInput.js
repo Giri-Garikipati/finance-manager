@@ -1,11 +1,13 @@
 import { StyleSheet, TextInput } from "react-native";
-import { colours, radius, space } from "../theme";
+import { radius, space, useColours, useStyles } from "../theme";
 
 /**
  * A text box for a backup password: the letters are hidden (unless `show` is on), and the
  * phone doesn't correct, capitalise or offer to remember what you type.
  */
 export default function PasswordInput({ value, onChangeText, label, show = false, autoFocus = false, onSubmitEditing }) {
+  const colours = useColours();
+  const styles = useStyles(makeStyles);
   return (
     <TextInput
       style={styles.input}
@@ -24,7 +26,7 @@ export default function PasswordInput({ value, onChangeText, label, show = false
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colours) => StyleSheet.create({
   input: {
     fontSize: 16,
     color: colours.ink,

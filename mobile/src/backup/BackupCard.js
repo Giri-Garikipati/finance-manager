@@ -6,7 +6,7 @@ import Animated, { FadeIn } from "react-native-reanimated";
 import Button from "../components/Button";
 import ChoiceChips from "../components/ChoiceChips";
 import { dateTimeLabel } from "../dates";
-import { colours, radius, space } from "../theme";
+import { radius, space, useColours, useStyles } from "../theme";
 import { makeBackup } from "./backup";
 import { getLastBackup, setLastBackup } from "./backupData";
 import { saveBackupFile } from "./backupFile";
@@ -21,6 +21,8 @@ import RestoreSteps from "./RestoreSteps";
  * Home's "Back up now" opens Settings with ?backup=now, which opens the password form here.
  */
 export default function BackupCard({ onRestored }) {
+  const colours = useColours();
+  const styles = useStyles(makeStyles);
   const db = useSQLiteContext();
   const [lastBackup, setLast] = useState(null); // when the last backup was made, or null
   const [choosingPassword, setChoosingPassword] = useState(false);
@@ -189,6 +191,7 @@ export default function BackupCard({ onRestored }) {
 
 /** "Last backup: 29 Nov 2026, 6:36 pm · 34 days ago"; the age turns red once a reminder is due. */
 function LastBackup({ lastBackup, remindAfter }) {
+  const styles = useStyles(makeStyles);
   if (!lastBackup) return <Text style={styles.last}>No backup made yet</Text>;
   const days = backupAgeDays(lastBackup, new Date());
   const age = days === 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`;
@@ -200,7 +203,7 @@ function LastBackup({ lastBackup, remindAfter }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colours) => StyleSheet.create({
   card: {
     backgroundColor: colours.surface,
     borderRadius: radius,

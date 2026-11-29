@@ -4,7 +4,7 @@ import { ActivityIndicator, Modal, ScrollView, StyleSheet, Text, View } from "re
 import Animated, { FadeIn } from "react-native-reanimated";
 import Button from "../components/Button";
 import { dateTimeLabel } from "../dates";
-import { colours, radius, space } from "../theme";
+import { radius, space, useColours, useStyles } from "../theme";
 import { openBackup, restoreBackup } from "./backup";
 import { countItems, readBackupData } from "./backupData";
 import { pickBackupFile } from "./backupFile";
@@ -29,6 +29,8 @@ const COUNTED = [
  * onRestored(message) is called when done; onClose() closes the box without restoring.
  */
 export default function RestoreSteps({ visible, onClose, onRestored }) {
+  const colours = useColours();
+  const styles = useStyles(makeStyles);
   const db = useSQLiteContext();
   const [step, setStep] = useState("pick");
   const [file, setFile] = useState(null); // { name, text, createdAt }
@@ -199,10 +201,10 @@ export default function RestoreSteps({ visible, onClose, onRestored }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colours) => StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: "rgba(20, 32, 43, 0.4)",
+    backgroundColor: colours.backdrop,
     justifyContent: "center",
     padding: space.lg,
   },

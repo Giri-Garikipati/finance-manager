@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { StyleSheet, Text } from "react-native";
 import Animated, { FadeInUp, FadeOutUp } from "react-native-reanimated";
-import { colours, radius, space } from "../theme";
+import { radius, space, useColours, useStyles } from "../theme";
 
 /**
  * A short message that slides in at the top of the screen, like "Saved ₹249.50 · Swiggy order".
@@ -9,6 +9,8 @@ import { colours, radius, space } from "../theme";
  * tone: "good" (done) or "bad" (something went wrong).
  */
 export default function Toast({ message, tone = "good" }) {
+  const colours = useColours();
+  const styles = useStyles(makeStyles);
   return (
     <Animated.View
       entering={FadeInUp.duration(250)}
@@ -17,13 +19,13 @@ export default function Toast({ message, tone = "good" }) {
       accessibilityLiveRegion="polite"
       accessibilityRole="alert"
     >
-      <Ionicons name={tone === "bad" ? "alert-circle" : "checkmark-circle"} size={20} color="#FFFFFF" />
+      <Ionicons name={tone === "bad" ? "alert-circle" : "checkmark-circle"} size={20} color={colours.onToast} />
       <Text style={styles.text}>{message}</Text>
     </Animated.View>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colours) => StyleSheet.create({
   toast: {
     position: "absolute",
     top: space.sm,
@@ -32,7 +34,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: space.sm,
-    backgroundColor: colours.ink,
+    backgroundColor: colours.toast,
     borderRadius: radius,
     paddingVertical: space.md,
     paddingHorizontal: space.lg,
@@ -40,5 +42,5 @@ const styles = StyleSheet.create({
   bad: { backgroundColor: colours.bad },
   // Only a message: taps go through it to what's underneath (like the Expense/Income switch).
   passThrough: { pointerEvents: "none" },
-  text: { flex: 1, color: "#FFFFFF", fontSize: 15, fontWeight: "600" },
+  text: { flex: 1, color: colours.onToast, fontSize: 15, fontWeight: "600" },
 });

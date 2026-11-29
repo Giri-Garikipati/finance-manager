@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Tabs } from "expo-router/js-tabs";
-import { colours } from "../../theme";
+import { useColours } from "../../theme";
 
 // The bottom tab bar. Each file in this folder (index.js, payments.js...) is one tab.
 // The folder's name in brackets, "(tabs)", groups these screens without changing their
@@ -11,6 +11,7 @@ function icon(name) {
 }
 
 export default function TabsLayout() {
+  const colours = useColours();
   return (
     <Tabs
       screenOptions={{

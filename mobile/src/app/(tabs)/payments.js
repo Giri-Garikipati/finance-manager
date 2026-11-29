@@ -16,11 +16,13 @@ import { groupByDay, totals } from "../../payments/history";
 import PaymentRow from "../../payments/PaymentRow";
 import { listPayments, NO_METHOD, NO_TAGS, UNCATEGORISED } from "../../payments/paymentsDb";
 import { listTags } from "../../tags/tagsDb";
-import { colours, radius, space } from "../../theme";
+import { radius, space, useColours, useStyles } from "../../theme";
 
 // The Payments tab: one month of payments, grouped by day, with totals, a search box and
 // filters for category, payment method and tag.
 export default function PaymentsScreen() {
+  const colours = useColours();
+  const styles = useStyles(makeStyles);
   const db = useSQLiteContext();
   const router = useRouter();
   const today = todayKey();
@@ -267,7 +269,7 @@ function spentText(payments) {
     .join(" + ");
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colours) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colours.ground },
   content: { padding: space.lg, gap: space.md, paddingBottom: space.xl * 2 },
   card: {
