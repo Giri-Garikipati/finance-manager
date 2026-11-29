@@ -143,6 +143,7 @@ test("an empty search (or only spaces) shows everything", async () => {
 test.each([
   ["%", "50% off deal"],
   ["_", "file_name"],
+  ["\\", "Notes in C:\\college"],
 ])("a typed %j is searched for as itself, not as a wildcard", async (search, match) => {
   const db = await newDatabase();
   await addPayment(db, { ...swiggy, name: match });
