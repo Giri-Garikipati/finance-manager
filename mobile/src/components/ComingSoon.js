@@ -1,21 +1,26 @@
-import { StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { colours, radius, space } from "../theme";
 
-/** A placeholder for a screen that a later step builds. */
-export default function ComingSoon({ title, step, description }) {
+/**
+ * A placeholder for a screen that a later step builds.
+ * Anything placed inside it (children) is shown below the card.
+ */
+export default function ComingSoon({ title, step, description, children }) {
   return (
-    <View style={styles.screen}>
+    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <View style={styles.card}>
         <Text style={styles.badge}>Step {step}</Text>
         <Text style={styles.title}>{title}</Text>
         <Text style={styles.body}>{description}</Text>
       </View>
-    </View>
+      {children}
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, padding: space.lg, backgroundColor: colours.ground },
+  screen: { flex: 1, backgroundColor: colours.ground },
+  content: { padding: space.lg, gap: space.md },
   card: {
     backgroundColor: colours.surface,
     borderRadius: radius,

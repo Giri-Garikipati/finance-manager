@@ -5,6 +5,7 @@ export const colours = {
   surface: "#FFFFFF", // cards
   ink: "#14202B", // main text
   muted: "#52606D", // secondary text
+  placeholder: "#8794A1", // hint text inside an empty box, lighter than real text
   line: "#DCE2E8", // borders
   accent: "#2D4BA8", // buttons, active tab, money out
   accentSoft: "#E1E7F7",

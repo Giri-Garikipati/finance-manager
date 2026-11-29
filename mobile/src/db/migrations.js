@@ -15,12 +15,15 @@ export const MIGRATIONS = [
         id             INTEGER PRIMARY KEY AUTOINCREMENT,
         type           TEXT    NOT NULL CHECK (type IN ('income', 'expense')),
         name           TEXT    NOT NULL CHECK (length(trim(name)) > 0),
-        -- Money in whole paise or cents, never decimals. "type" says whether it came in
-        -- or went out, so the amount itself is always above 0.
-        amount_minor   INTEGER NOT NULL CHECK (amount_minor > 0),
+        -- Money in whole paise or cents, never decimals (12.5 is refused). "type" says
+        -- whether it came in or went out, so the amount itself is always above 0.
+        amount_minor   INTEGER NOT NULL CHECK (typeof(amount_minor) = 'integer' AND amount_minor > 0),
         -- Every payment has a currency: "INR" now, "EUR" later. Never assumed.
         currency       TEXT    NOT NULL CHECK (length(currency) = 3),
-        payment_date   TEXT    NOT NULL,  -- like "2026-11-27", so dates sort correctly as text
+        -- A real date written like "2026-11-27", so dates sort correctly as text.
+        -- SQLite's date() rewrites it in that form; if the result differs (30 Feb,
+        -- "27/11/2026"), it wasn't a real date in the right form.
+        payment_date   TEXT    NOT NULL CHECK (date(payment_date) IS payment_date),
         note           TEXT,
         -- For the Germany module later. They exist now so that module needs no change here.
         tax_tag        TEXT,

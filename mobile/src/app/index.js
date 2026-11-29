@@ -1,6 +1,8 @@
+import { useFocusEffect } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { countPayments } from "../payments/paymentsDb";
 import { colours, radius, space } from "../theme";
 
 // The Home tab. For now it shows that the database on this device is open and up to date.
@@ -9,15 +11,17 @@ export default function HomeScreen() {
   const db = useSQLiteContext();
   const [status, setStatus] = useState(null);
 
-  // Ask the database for its version and how many payments it holds, once, when the screen opens.
-  useEffect(() => {
-    async function load() {
-      const { user_version } = await db.getFirstAsync("PRAGMA user_version");
-      const { count } = await db.getFirstAsync("SELECT COUNT(*) AS count FROM payments");
-      setStatus({ version: user_version, count });
-    }
-    load();
-  }, [db]);
+  // Ask the database for its version and how many payments it holds, every time
+  // Home comes into view, so the count is right after adding a payment.
+  useFocusEffect(
+    useCallback(() => {
+      async function load() {
+        const { user_version } = await db.getFirstAsync("PRAGMA user_version");
+        setStatus({ version: user_version, count: await countPayments(db) });
+      }
+      load();
+    }, [db])
+  );
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>

@@ -22,7 +22,9 @@ export async function openMemoryDatabase() {
     },
     async runAsync(sql, params = []) {
       sqlite.run(sql, params);
-      return { changes: sqlite.getRowsModified() };
+      const changes = sqlite.getRowsModified();
+      const lastInsertRowId = sqlite.exec("SELECT last_insert_rowid()")[0].values[0][0];
+      return { changes, lastInsertRowId };
     },
     async getFirstAsync(sql, params = []) {
       return rows(sql, params)[0] ?? null;

@@ -95,6 +95,9 @@ test.each([
   ["a type other than income or expense", { type: "transfer" }],
   ["a missing currency", { currency: null }],
   ["an empty name", { name: "   " }],
+  ["an amount that isn't whole paise", { amount_minor: 12.5 }],
+  ["a date that doesn't exist", { payment_date: "2026-02-30" }],
+  ["a date written another way", { payment_date: "27/11/2026" }],
 ])("the database refuses %s", async (_, changes) => {
   const db = await openMemoryDatabase();
   await migrate(db);

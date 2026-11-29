@@ -11,6 +11,17 @@ export function formatMoney(amountMinor, currency) {
   }).format(amountMinor / 100);
 }
 
+// The currency a new payment starts with. Each payment still saves its own currency,
+// so EUR can be added later without changing old payments.
+export const DEFAULT_CURRENCY = "INR";
+
+const SYMBOLS = { INR: "₹", EUR: "€" };
+
+/** "INR" -> "₹". A currency without a symbol here shows its code, like "USD". */
+export function currencySymbol(currency) {
+  return SYMBOLS[currency] ?? currency;
+}
+
 /**
  * What someone typed -> whole paise, or null if it isn't a valid amount above 0.
  * "249.50" -> 24950, "1,249.5" -> 124950, "80" -> 8000. Uses whole numbers only, never floats.

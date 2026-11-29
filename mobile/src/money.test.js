@@ -1,4 +1,4 @@
-import { formatMoney, toPaise } from "./money";
+import { currencySymbol, formatMoney, toPaise } from "./money";
 
 test.each([
   ["249.50", 24950],
@@ -25,4 +25,10 @@ test("euros", () => {
 
 test("negative amounts", () => {
   expect(formatMoney(-50000, "INR")).toBe("-₹500.00");
+});
+
+test("currency symbols, with the code for any other currency", () => {
+  expect(currencySymbol("INR")).toBe("₹");
+  expect(currencySymbol("EUR")).toBe("€");
+  expect(currencySymbol("USD")).toBe("USD");
 });
