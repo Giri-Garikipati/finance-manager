@@ -41,6 +41,12 @@ export default function SettingsScreen() {
           hint="Read a CSV statement from your bank; you check every payment first"
           onPress={() => router.push("/import")}
         />
+        <ListLink
+          icon="git-branch-outline"
+          title="Sorting rules"
+          hint="Words that sort imported payments into categories"
+          onPress={() => router.push("/rules")}
+        />
       </View>
 
       <AppearanceCard />

@@ -116,7 +116,7 @@ cd frontend && npm test
 5. [x] Dashboard with charts and animations
 6. [x] Backup and restore (password-locked file, for moving to a new phone) and an old-backup reminder
 7. [ ] Install on the phone, with easy updates
-8. [ ] Bank statement import and auto-categorisation rules
+8. [x] Bank statement import (CSV) and editable sorting rules
 9. [ ] Monthly budgets
 10. [ ] Savings goals
 11. [ ] Rule-based tips ("Food delivery is up 38% vs last month")

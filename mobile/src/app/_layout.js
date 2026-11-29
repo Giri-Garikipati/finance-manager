@@ -49,6 +49,8 @@ function Screens() {
         <Stack.Screen name="tags" options={{ title: "Tags", headerBackTitle: "Back" }} />
         <Stack.Screen name="recurring/[id]" options={{ title: "Repeating payment", headerBackTitle: "Back" }} />
         <Stack.Screen name="import" options={{ title: "Import bank statement", headerBackTitle: "Back" }} />
+        <Stack.Screen name="rules" options={{ title: "Sorting rules", headerBackTitle: "Back" }} />
+        <Stack.Screen name="rule/[id]" options={{ title: "Sorting rule", headerBackTitle: "Back" }} />
       </Stack>
     </>
   );
