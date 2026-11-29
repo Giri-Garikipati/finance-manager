@@ -112,8 +112,8 @@ cd frontend && npm test
 1. [x] App skeleton, phone database with safe upgrades, browser preview
 2. [x] Add a payment, payment history with search and filters
 3. [x] Categories with sub-categories, tags, payment methods
-4. [ ] Recurring payments and subscriptions
-5. [ ] Dashboard with charts and animations
+4. [x] Recurring payments and subscriptions
+5. [x] Dashboard with charts and animations
 6. [ ] Backup and restore (password-protected file, for moving to a new phone)
 7. [ ] Install on the phone, with easy updates
 8. [ ] Bank statement import and auto-categorisation rules
