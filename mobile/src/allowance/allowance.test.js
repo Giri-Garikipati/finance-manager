@@ -193,3 +193,11 @@ test("a recurring payment due today is already counted as spent today, not as st
   expect(result.spentToday).toBe(19900);
   expect(result.stillDue).toBe(0);
 });
+
+test("spending more today doesn't change today's amount, only what's left of it", () => {
+  const before = dailyAllowance(inputs);
+  const after = dailyAllowance({ ...inputs, spentToday: inputs.spentToday + 50000 });
+
+  expect(after.perDay).toBe(before.perDay);
+  expect(after.leftToday).toBe(before.leftToday - 50000);
+});
