@@ -354,3 +354,25 @@ test("deleting a recurring payment keeps the payments it added", async () => {
     recurring_payment_id: null,
   });
 });
+// --- Change 6: settings ---
+
+test("upgrading from version 5 keeps every payment and recurring payment", async () => {
+  const db = await openMemoryDatabase();
+  await migrate(db, MIGRATIONS.slice(0, 5)); // a phone still on version 5
+  await insertPayment(db, taco());
+  await insertRecurring(db, netflix());
+
+  await migrate(db);
+
+  expect((await db.getFirstAsync("SELECT COUNT(*) AS n FROM payments")).n).toBe(1);
+  expect((await db.getFirstAsync("SELECT COUNT(*) AS n FROM recurring_payments")).n).toBe(1);
+  expect((await db.getFirstAsync("SELECT COUNT(*) AS n FROM settings")).n).toBe(0);
+});
+
+test("a setting's name can only be used once", async () => {
+  const db = await openMemoryDatabase();
+  await migrate(db);
+  await db.runAsync("INSERT INTO settings (key, value) VALUES ('keep_aside:INR', '300000')");
+
+  await expect(db.runAsync("INSERT INTO settings (key, value) VALUES ('keep_aside:INR', '1')")).rejects.toThrow();
+});

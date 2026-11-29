@@ -1,5 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useFocusEffect, useRouter } from "expo-router";
+import AllowanceCard from "../../allowance/AllowanceCard";
+import { allowanceInputs, setKeepAside } from "../../allowance/allowanceDb";
 import { useSQLiteContext } from "expo-sqlite";
 import { useCallback, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -47,6 +49,8 @@ export default function HomeScreen() {
   const [currency, setCurrency] = useState(DEFAULT_CURRENCY);
   const [type, setType] = useState("expense"); // the category chart: spending or income
   const [data, setData] = useState(null); // null until the first answers arrive
+  const [changes, setChanges] = useState(0); // goes up after saving a setting, to load again
+  const today = todayKey();
 
   // Ask the database each time Home comes into view and whenever the month, currency or
   // chart type changes. An older answer that arrives late is ignored.
@@ -54,7 +58,7 @@ export default function HomeScreen() {
     useCallback(() => {
       let current = true;
       async function load() {
-        const [used, summary, breakdown, recurring, months, subscriptionMonths, tags, methods] = await Promise.all([
+        const [used, summary, breakdown, recurring, months, subscriptionMonths, tags, methods, allowance] = await Promise.all([
           currenciesIn(db, month),
           monthSummary(db, month, currency),
           byCategory(db, month, currency, type),
@@ -63,6 +67,7 @@ export default function HomeScreen() {
           subscriptionsTrend(db, month, currency),
           byTag(db, month, currency),
           byMethod(db, month, currency),
+          allowanceInputs(db, todayKey(), currency), // always about this month
         ]);
         const subscriptions = summarise(recurring, "expense").find((group) => group.currency === currency);
         if (current) {
@@ -75,6 +80,7 @@ export default function HomeScreen() {
             subscriptionMonths,
             tags,
             methods,
+            allowance,
           });
         }
       }
@@ -82,8 +88,13 @@ export default function HomeScreen() {
       return () => {
         current = false;
       };
-    }, [db, month, currency, type])
+    }, [db, month, currency, type, changes])
   );
+
+  async function saveKeepAside(amountMinor) {
+    await setKeepAside(db, currency, amountMinor);
+    setChanges((count) => count + 1);
+  }
 
   // "See these payments": the Payments tab, filtered to this month and category.
   // `at` is new each time, so tapping the same category twice still applies the filter.
@@ -108,6 +119,11 @@ export default function HomeScreen() {
           value={currency}
           onChange={setCurrency}
         />
+      )}
+
+      {/* "Safe to spend today" is about today, so it shows only for this month. */}
+      {month === thisMonth && (
+        <AllowanceCard inputs={data.allowance} currency={currency} today={today} onSaveKeepAside={saveKeepAside} />
       )}
 
       <View style={styles.card}>

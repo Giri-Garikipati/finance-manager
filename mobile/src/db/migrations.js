@@ -132,4 +132,16 @@ export const MIGRATIONS = [
       CREATE UNIQUE INDEX payments_one_per_due_date ON payments (recurring_payment_id, payment_date);
     `,
   },
+  {
+    version: 6,
+    description: "Settings you can change, like how much to keep aside each month",
+    sql: `
+      -- One row per setting: a name (key) and its value, saved as text.
+      -- For example key "keep_aside:INR", value "300000" (Rs 3,000 in paise).
+      CREATE TABLE settings (
+        key    TEXT PRIMARY KEY,
+        value  TEXT NOT NULL
+      );
+    `,
+  },
 ];
