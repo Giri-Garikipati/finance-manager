@@ -385,3 +385,14 @@ test.each([
 ])("after %s, resuming on %s makes the next due date %s", (next, today, result) => {
   expect(skipMissed(next, "monthly", 5, today)).toBe(result);
 });
+test("resuming one that isn't paused changes nothing, so no due payment is skipped", async () => {
+  const db = await newDatabase();
+  const { id } = await addRecurring(db, netflix(), TODAY); // next due 5 Dec
+  const before = await getRecurring(db, id);
+
+  expect(await resumeRecurring(db, id, "2027-02-20")).toEqual({});
+
+  expect(await getRecurring(db, id)).toEqual(before);
+  await catchUp(db, "2027-02-20");
+  expect(await paymentDates(db, id)).toEqual(["2026-11-05", "2026-12-05", "2027-01-05", "2027-02-05"]);
+});
