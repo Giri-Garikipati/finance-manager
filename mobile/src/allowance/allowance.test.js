@@ -251,7 +251,11 @@ test.each([
   expect(parseBudget(text)).toEqual({ amount });
 });
 
-test.each(["", "0", "abc", "-500", "12.345"])("budget %j is refused: it must be an amount above 0", (text) => {
+test.each(["", "   ", "0", "0.00"])("budget %j means no budget: the month starts from your income", (text) => {
+  expect(parseBudget(text)).toEqual({ amount: null });
+});
+
+test.each(["abc", "-500", "12.345"])("budget %j is refused", (text) => {
   expect(parseBudget(text).error).toEqual(expect.any(String));
 });
 

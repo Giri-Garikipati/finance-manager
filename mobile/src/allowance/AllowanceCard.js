@@ -7,7 +7,7 @@ import Segmented from "../components/Segmented";
 import { dayLabel, monthDays, monthOf } from "../dates";
 import { formatMoney, toAmountText } from "../money";
 import { radius, space, useColours, useStyles } from "../theme";
-import { dailyAllowance, monthParts, parseBudget, parseKeepAside } from "./allowance";
+import { dailyAllowance, moneyThisMonth, monthParts, parseBudget, parseKeepAside } from "./allowance";
 
 // The month bar's pieces, each with its palette colour (barSpent... in theme.js).
 const PIECES = [
@@ -71,6 +71,7 @@ export default function AllowanceCard({ inputs, currency, today, onSaveStart }) 
       {editing ? (
         <StartEditor
           inputs={inputs}
+          money={money}
           onCancel={() => setEditing(false)}
           onSave={async (choice) => {
             await onSaveStart(choice);
@@ -191,7 +192,7 @@ function SumLine({ sign, title, detail, amount, tone }) {
 }
 
 /** Choosing where the month's money starts: money coming in (plus keep-aside) or a budget. */
-function StartEditor({ inputs, onSave, onCancel }) {
+function StartEditor({ inputs, money, onSave, onCancel }) {
   const colours = useColours();
   const styles = useStyles(makeStyles);
   const [mode, setMode] = useState(inputs.budget ? "budget" : "income");
@@ -212,12 +213,14 @@ function StartEditor({ inputs, onSave, onCancel }) {
   }
 
   const budgetMode = mode === "budget";
+  // What the month starts from without a budget: what came in plus what's still coming.
+  const income = moneyThisMonth({ ...inputs, budget: null });
   return (
     <View style={styles.edit}>
       <Text style={styles.label}>Start each month from</Text>
       <Segmented
         options={[
-          { value: "income", label: "Money coming in", colour: colours.accent },
+          { value: "income", label: "My income", colour: colours.accent },
           { value: "budget", label: "A budget I set", colour: colours.accent },
         ]}
         value={mode}
@@ -226,7 +229,7 @@ function StartEditor({ inputs, onSave, onCancel }) {
           setError("");
         }}
       />
-      <Text style={styles.label}>{budgetMode ? "Your budget for a month" : "Keep aside each month (optional)"}</Text>
+      <Text style={styles.label}>{budgetMode ? "Your budget for a month (optional)" : "Keep aside each month (optional)"}</Text>
       <TextInput
         key={mode}
         style={styles.input}
@@ -244,8 +247,8 @@ function StartEditor({ inputs, onSave, onCancel }) {
       />
       <Text style={styles.hint}>
         {budgetMode
-          ? "Everything you spend this month counts against it. Income doesn’t change it."
-          : "Money that came in or is still coming this month, minus what you keep aside."}
+          ? `Leave it empty to use your income this month instead (${short(money(income))}). Everything you spend counts against the budget.`
+          : `Your income this month: ${short(money(income))}, what came in plus what’s still coming, minus what you keep aside.`}
       </Text>
       {error !== "" && <Text style={[styles.hint, styles.bad]}>{error}</Text>}
       <View style={styles.row}>
@@ -294,8 +297,9 @@ function dayRange(daysLeft, today) {
 /** The "Start from" line under the card. */
 function startText(inputs, money) {
   if (inputs.budget) return `Start from: your budget of ${short(money(inputs.budget))} a month`;
-  if (inputs.keepAside > 0) return `Start from: money coming in, keeping ${short(money(inputs.keepAside))} aside`;
-  return "Start from: money coming in";
+  const income = short(money(moneyThisMonth({ ...inputs, budget: null })));
+  if (inputs.keepAside > 0) return `Start from: your income this month (${income}), keeping ${short(money(inputs.keepAside))} aside`;
+  return `Start from: your income this month (${income})`;
 }
 
 /** The bar under "Spent today", growing smoothly to how much of today's amount is spent. */

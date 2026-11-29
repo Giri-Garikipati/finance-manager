@@ -88,11 +88,16 @@ export function monthParts(inputs) {
   };
 }
 
-/** What was typed as the monthly budget: "12000" -> { amount: 1200000 }. It must be above 0. */
+/**
+ * What was typed as the monthly budget: "12000" -> { amount: 1200000 }.
+ * The budget is optional: empty or 0 means no budget ({ amount: null }), and the month
+ * starts from your income instead.
+ */
 export function parseBudget(text) {
   const clean = String(text ?? "").replace(/,/g, "").trim();
-  const amount = clean === "" ? null : toPaise(clean);
-  if (amount === null || amount <= 0) return { error: "Enter your budget for a month, like 12000." };
+  if (clean === "" || /^0+(.0{1,2})?$/.test(clean)) return { amount: null };
+  const amount = toPaise(clean);
+  if (amount === null) return { error: "Enter an amount like 12000, or leave it empty to use your income." };
   return { amount };
 }
 
