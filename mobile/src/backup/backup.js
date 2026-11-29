@@ -7,9 +7,13 @@ import { BackupError, lockText, unlockText } from "./lock";
 
 export const FILE_EXTENSION = ".fmbackup";
 
-/** "finance-backup-2026-11-29.fmbackup", with the phone's own calendar day. */
+/**
+ * "finance-backup-2026-11-29-1842.fmbackup": the phone's own day and time (18:42), so two
+ * backups made on the same day get different names and the second can't replace the first.
+ */
 export function backupFileName(now) {
-  return `finance-backup-${toDateKey(now)}${FILE_EXTENSION}`;
+  const time = `${String(now.getHours()).padStart(2, "0")}${String(now.getMinutes()).padStart(2, "0")}`;
+  return `finance-backup-${toDateKey(now)}-${time}${FILE_EXTENSION}`;
 }
 
 /**

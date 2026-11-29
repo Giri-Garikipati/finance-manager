@@ -217,8 +217,9 @@ test("names in the file that aren't real columns are ignored, so a file can't ru
 
 // --- Small things ---
 
-test("the file is named after the phone's own calendar day", () => {
-  expect(backupFileName(new Date(2026, 10, 29, 23, 30))).toBe("finance-backup-2026-11-29.fmbackup");
+test("the file is named after the phone's own day and time, so same-day backups differ", () => {
+  expect(backupFileName(new Date(2026, 10, 29, 23, 30))).toBe("finance-backup-2026-11-29-2330.fmbackup");
+  expect(backupFileName(new Date(2026, 10, 29, 9, 5))).toBe("finance-backup-2026-11-29-0905.fmbackup");
 });
 
 test("a wrong password opens nothing", async () => {
