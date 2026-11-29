@@ -4,7 +4,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { APPEARANCE_CHOICES } from "../../appearance/appearance";
-import { useAppearance } from "../../appearance/ThemeProvider";
+import { useAppearance, useScheme } from "../../appearance/ThemeProvider";
 import BackupCard from "../../backup/BackupCard";
 import Segmented from "../../components/Segmented";
 import TestDataCard from "../../payments/TestDataCard";
@@ -81,6 +81,7 @@ export default function SettingsScreen() {
 function AppearanceCard() {
   const styles = useStyles(makeStyles);
   const { appearance, choose } = useAppearance();
+  const scheme = useScheme(); // the look in use right now: "light" or "dark"
   return (
     <View style={[styles.card, styles.appearance]}>
       <Text style={styles.aboutTitle}>Appearance</Text>
@@ -90,7 +91,7 @@ function AppearanceCard() {
         onChange={choose}
       />
       <Text style={styles.linkHint}>
-        {appearance === "system" ? "Light or dark, the same as your phone." : `Always ${appearance}, whatever your phone uses.`}
+        {appearance === "system" ? `The same as your phone (${scheme} right now).` : `Always ${appearance}, whatever your phone uses.`}
       </Text>
     </View>
   );
