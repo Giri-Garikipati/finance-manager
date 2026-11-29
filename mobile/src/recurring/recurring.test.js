@@ -43,6 +43,7 @@ async function paymentDates(db, recurringId) {
 test.each([
   ["2026-01-31", "monthly", 31, "2026-02-28"], // February is shorter
   ["2026-02-28", "monthly", 31, "2026-03-31"], // back to the 31st, not stuck on the 28th
+  ["2026-03-31", "monthly", 31, "2026-04-30"], // April has 30 days
   ["2028-01-31", "monthly", 31, "2028-02-29"], // leap year
   ["2026-12-15", "monthly", 15, "2027-01-15"], // into the next year
   ["2026-11-29", "weekly", 29, "2026-12-06"],
