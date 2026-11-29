@@ -46,6 +46,7 @@ test.each([
   ["amount", { amount: "0" }],
   ["amount", { amount: "12.345" }],
   ["amount", { amount: "abc" }],
+  ["amount", { amount: "-5" }],
   ["name", { name: "" }],
   ["name", { name: "    " }],
   ["name", { name: "a".repeat(NAME_MAX + 1) }],
