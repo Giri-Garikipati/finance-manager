@@ -130,3 +130,15 @@ test("the matched columns are remembered for files with the same column names", 
   expect(await getRememberedColumns(db, table.signature)).toEqual(columns);
   expect(await getRememberedColumns(db, "other|columns")).toBeNull();
 });
+
+test("a payment that came from an import never makes a new statement row 'maybe'", async () => {
+  const db = await newDatabase();
+  await saveImported(db, paymentsOf(STATEMENT), "INR"); // includes UPI-SWIGGY 348.00 on 2 Nov
+
+  // Another statement (say, a second account) with a different payment of the same amount that day.
+  const other = paymentsOf("Date,Narration,Withdrawal Amt.,Deposit Amt.\n02/11/2026,CARD-DOMINOS,348.00,");
+  const sorted = await sortForReview(db, other, "INR");
+
+  expect(sorted.maybe).toEqual([]);
+  expect(sorted.fresh.map((p) => p.name)).toEqual(["CARD-DOMINOS"]);
+});
