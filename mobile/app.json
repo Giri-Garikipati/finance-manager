@@ -42,7 +42,8 @@
           "backgroundColor": "#2D4BA8"
         }
       ],
-      "expo-font"
+      "expo-font",
+      "@react-native-community/datetimepicker"
     ]
   }
 }

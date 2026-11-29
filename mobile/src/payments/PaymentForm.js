@@ -9,9 +9,10 @@ import CategoryPicker from "../categories/CategoryPicker";
 import { categoryLabel } from "../categories/tree";
 import ChoiceChips from "../components/ChoiceChips";
 import DateStepper from "../components/DateStepper";
+import TimeField from "../components/TimeField";
 import MonthSwitcher from "../components/MonthSwitcher";
 import Segmented from "../components/Segmented";
-import { monthDays, monthOf, todayKey } from "../dates";
+import { monthDays, monthOf, nowTime, todayKey } from "../dates";
 import { listMethods } from "../methods/methodsDb";
 import { currencySymbol, DEFAULT_CURRENCY, toAmountText } from "../money";
 import { checkEndDate, validateRecurring } from "../recurring/validateRecurring";
@@ -80,6 +81,7 @@ export default function PaymentForm({
           amount: toAmountText(source.amount_minor), // 24950 -> "249.50"
           name: source.name,
           date: payment ? payment.payment_date : recurring.start_date,
+          time: payment ? payment.payment_time : null,
           note: source.note ?? "",
           currency: source.currency,
           category: source.category_id
@@ -98,6 +100,7 @@ export default function PaymentForm({
           amount: "",
           name: "",
           date: today,
+          time: null, // not picked: the time when you save
           note: "",
           currency: DEFAULT_CURRENCY,
           category: null,
@@ -173,7 +176,10 @@ export default function PaymentForm({
     // has no tags (they aren't kept on recurring payments yet).
     const repeating = repeat !== "once" || recurring;
     const tags = repeating ? [] : newTag.trim() === "" ? form.tags : [...form.tags, newTag];
-    const result = validatePayment({ ...form, tags });
+    // A one-off payment's time: the one picked or, for a new payment, the time right now.
+    // Repeating payments have no time: each one is added on its day.
+    const time = repeating ? null : (form.time ?? (payment ? null : nowTime()));
+    const result = validatePayment({ ...form, time, tags });
     const schedule = repeat === "once" ? {} : validateRecurring({ frequency: repeat, startDate: form.date }, today);
     const allErrors = { ...result.errors, ...schedule.errors };
     // A recurring payment's last payment: the last day of the chosen month.
@@ -354,8 +360,13 @@ export default function PaymentForm({
           )}
         </Field>
       ) : (
-        <Field label={repeat === "once" ? "Date" : "First payment on"} error={errors.date}>
-          <DateStepper value={form.date} today={today} onChange={(date) => update("date", date)} />
+        <Field label={repeat === "once" ? "Date and time" : "First payment on"} error={errors.date ?? errors.time}>
+          <View style={styles.dateRow}>
+            <View style={styles.dateStepper}>
+              <DateStepper value={form.date} today={today} onChange={(date) => update("date", date)} />
+            </View>
+            {repeat === "once" && <TimeField value={form.time} now={!payment} onChange={(time) => update("time", time)} />}
+          </View>
         </Field>
       )}
 
@@ -424,4 +435,6 @@ const makeStyles = (colours) => StyleSheet.create({
   button: { borderRadius: radius, paddingVertical: space.lg, alignItems: "center" },
   pressed: { opacity: 0.8 },
   buttonText: { color: colours.onAccent, fontSize: 17, fontWeight: "700" },
+  dateRow: { flexDirection: "row", gap: space.sm },
+  dateStepper: { flex: 1, minWidth: 0 },
 });

@@ -7,6 +7,7 @@ import {
   notACsv,
   parseMoneyCell,
   parseStatementDate,
+  parseStatementTime,
   readPayments,
 } from "./readStatement";
 
@@ -257,4 +258,25 @@ test("the sample statements read as expected", () => {
   const withProblems = readSample("sample-statement-with-problems.csv");
   expect(withProblems.payments).toHaveLength(3);
   expect(withProblems.problems.map((p) => p.line)).toEqual([4, 5, 6, 7]);
+});
+
+// --- Times in the date cell ---
+
+test.each([
+  ["29/11/2026 10:32:11", "10:32"],
+  ["29/11/2026 09:05", "09:05"],
+  ["29 Nov 2026 4:05 PM", "16:05"],
+  ["29-Nov-2026 12:15 am", "00:15"],
+  ["29/11/2026", null],
+  ["29/11/2026 25:61", null],
+])("the time in %j is %j", (text, time) => {
+  expect(parseStatementTime(text)).toBe(time);
+});
+
+test("a row's time is kept, but isn't part of its fingerprint, so earlier imports still match", () => {
+  const text = "Date,Narration,Withdrawal,Deposit\n29/11/2026 10:32:11,UPI-CHAI,60.00,\n30/11/2026,UPI-CHAI,60.00,";
+  const table = findTable(text);
+  const { payments } = readPayments(table.rows, guessColumns(table.header));
+  expect(payments.map((p) => [p.date, p.time])).toEqual([["2026-11-29", "10:32"], ["2026-11-30", null]]);
+  expect(payments[0].key).toBe("2026-11-29|expense|6000|upi-chai|1");
 });

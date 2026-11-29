@@ -1,6 +1,6 @@
 // Turning a bank statement (CSV text) into payments. Plain functions with no database or
 // screens, so every rule is quick to test. Money is in whole paise.
-import { isRealDate } from "../dates";
+import { isRealDate, isRealTime } from "../dates";
 import { parseCsv } from "./csv";
 
 export const NAME_MAX = 100; // the longest payment name (validatePayment's limit)
@@ -131,6 +131,22 @@ export function parseStatementDate(text) {
 }
 
 /**
+ * The time in a statement's date cell, as "14:05", or null if there's none:
+ * "29/11/2026 10:32:11" -> "10:32", "29 Nov 2026 4:05 PM" -> "16:05". Dates have no ":",
+ * so the first "h:mm" in the cell is the time.
+ */
+export function parseStatementTime(text) {
+  const match = String(text ?? "").match(/(\d{1,2}):(\d{2})(?::\d{2})?\s*(am|pm)?/i);
+  if (!match) return null;
+  let hours = Number(match[1]);
+  const half = match[3]?.toLowerCase();
+  if (half === "pm" && hours < 12) hours += 12;
+  if (half === "am" && hours === 12) hours = 0;
+  const time = `${String(hours).padStart(2, "0")}:${match[2]}`;
+  return isRealTime(time) ? time : null;
+}
+
+/**
  * One money cell: "1,24,950.50", "₹1,234", "-500.00", "(500.00)" (brackets mean minus),
  * "500.00 Dr" or "500 Cr" (the bank's marker in the same cell).
  * Returns { empty: true }, { invalid: true }, or { paise, negative, marker: "dr" | "cr" | null }.
@@ -201,7 +217,8 @@ function readMoney(row, columns) {
 
 /**
  * Reads every row under the header with the chosen columns. Returns
- *   payments: [{ line, date, type, amount, description, name, key }]
+ *   payments: [{ line, date, time, type, amount, description, name, key }]
+ *            (time is the time in the date cell, or null)
  *   problems: [{ line, reason }]  rows that look like payments but can't be read
  * Lines that aren't payments at all (blank lines, "Opening balance", totals with no date)
  * are left out quietly.
@@ -240,6 +257,7 @@ export function readPayments(rows, columns) {
     payments.push({
       line: row.line,
       date,
+      time: parseStatementTime(dateText),
       type: money.type,
       amount: money.amount,
       description,

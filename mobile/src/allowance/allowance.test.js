@@ -247,6 +247,8 @@ test.each([
   ["12000", 1200000],
   ["12,000", 1200000],
   ["8500.50", 850050],
+  ["0500", 50000], // a leading 0 is still 500, not "no budget"
+  ["0100.00", 10000],
 ])("budget %j is accepted", (text, amount) => {
   expect(parseBudget(text)).toEqual({ amount });
 });

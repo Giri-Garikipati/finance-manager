@@ -400,3 +400,31 @@ test("two payments can't share an import fingerprint, but any number can have no
   await insertPayment(db, taco());
   await insertPayment(db, taco());
 });
+
+// --- Change 8: a time on payments ---
+
+test("upgrading from version 7 keeps every payment, which start with no time", async () => {
+  const db = await openMemoryDatabase();
+  await migrate(db, MIGRATIONS.slice(0, 7)); // a phone still on version 7
+  await insertPayment(db, taco({ import_key: "2026-11-28|expense|8000|taco|1" }));
+
+  await migrate(db);
+
+  expect(await db.getFirstAsync("SELECT name, payment_time, import_key FROM payments")).toEqual({
+    name: "Taco",
+    payment_time: null,
+    import_key: "2026-11-28|expense|8000|taco|1",
+  });
+});
+
+test.each(["09:05", "00:00", "23:59", null])("the time %j is accepted", async (time) => {
+  const db = await openMemoryDatabase();
+  await migrate(db);
+  await insertPayment(db, taco({ payment_time: time }));
+});
+
+test.each(["25:00", "24:00", "9:5", "9:05", "12:60", "noon", "14:05:00"])("the time %j is refused", async (time) => {
+  const db = await openMemoryDatabase();
+  await migrate(db);
+  await expect(insertPayment(db, taco({ payment_time: time }))).rejects.toThrow();
+});

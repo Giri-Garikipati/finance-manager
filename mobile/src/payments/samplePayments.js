@@ -132,13 +132,17 @@ const SAMPLE_RECURRING = [
  * Each has `categoryPath` ([main, sub]) and `methodName` instead of ids, because ids
  * differ per phone.
  */
+// Times of day for the samples, taken in turn, so the preview shows payments with times.
+const SAMPLE_TIMES = ["08:40", "13:15", "19:30", "10:05", "21:50", "16:20"];
+
 export function samplePayments(today) {
-  return SAMPLES.map(([daysAgo, type, name, amountMinor, note, tags = []]) => ({
+  return SAMPLES.map(([daysAgo, type, name, amountMinor, note, tags = []], index) => ({
     type,
     name,
     amount_minor: amountMinor,
     currency: "INR",
     payment_date: addDays(today, -daysAgo),
+    payment_time: SAMPLE_TIMES[index % SAMPLE_TIMES.length],
     note,
     tags,
     categoryPath: SAMPLE_CATEGORIES[name] ?? null,

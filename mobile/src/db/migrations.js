@@ -157,4 +157,16 @@ export const MIGRATIONS = [
       CREATE UNIQUE INDEX payments_one_per_import_key ON payments (import_key);
     `,
   },
+  {
+    version: 8,
+    description: "A time on each payment (optional)",
+    sql: `
+      -- The time of day, written "14:05" (24-hour, so times sort correctly as text). Empty
+      -- for payments saved before this change and for ones repeating payments add.
+      -- SQLite's time() rewrites a real time as "14:05:00"; if that doesn't match, it wasn't
+      -- a real time in the right form ("25:00", "9:5"), so it's refused.
+      ALTER TABLE payments ADD COLUMN payment_time TEXT
+        CHECK (payment_time IS NULL OR (length(payment_time) = 5 AND time(payment_time) IS payment_time || ':00'));
+    `,
+  },
 ];

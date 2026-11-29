@@ -97,9 +97,25 @@ export function monthLabel(month) {
 
 /** A moment shown with the time, in the phone's own time zone: "29 Nov 2026, 4:12 pm". */
 export function dateTimeLabel(date) {
-  const hours = date.getHours();
-  const clock = `${hours % 12 === 0 ? 12 : hours % 12}:${twoDigits(date.getMinutes())} ${hours < 12 ? "am" : "pm"}`;
-  return `${date.getDate()} ${MONTH_NAMES[date.getMonth()]} ${date.getFullYear()}, ${clock}`;
+  return `${date.getDate()} ${MONTH_NAMES[date.getMonth()]} ${date.getFullYear()}, ${timeLabel(nowTime(date))}`;
+}
+
+// Times of day are saved as text like "14:05" (24-hour), so they sort correctly as text.
+
+/** The phone's current time as "14:05". `now` can be passed in by tests. */
+export function nowTime(now = new Date()) {
+  return `${twoDigits(now.getHours())}:${twoDigits(now.getMinutes())}`;
+}
+
+/** Whether text is a real time written "HH:MM": "09:05" yes; "9:5", "25:00" no. */
+export function isRealTime(text) {
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(String(text ?? ""));
+}
+
+/** How a time is shown: "14:05" -> "2:05 pm", "00:30" -> "12:30 am", "12:00" -> "12:00 pm". */
+export function timeLabel(time) {
+  const [hours, minutes] = time.split(":").map(Number);
+  return `${hours % 12 === 0 ? 12 : hours % 12}:${twoDigits(minutes)} ${hours < 12 ? "am" : "pm"}`;
 }
 
 /** Whole calendar days from one date to another: ("2026-11-28", "2026-11-29") -> 1. */

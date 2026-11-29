@@ -1,5 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { timeLabel } from "../dates";
 import { formatMoney } from "../money";
 import { space, useColours, useStyles } from "../theme";
 
@@ -16,7 +17,8 @@ export default function PaymentRow({ payment, onPress }) {
   const amount = formatMoney(payment.amount_minor, payment.currency);
   // Just the category's own name here ("Food delivery"), to keep the row short.
   const tags = (payment.tags ?? []).map((tag) => `#${tag}`).join(" ");
-  const details = [payment.category_name ?? "Uncategorised", payment.method_name, tags, payment.note]
+  const time = payment.payment_time ? timeLabel(payment.payment_time) : null; // "2:05 pm"
+  const details = [time, payment.category_name ?? "Uncategorised", payment.method_name, tags, payment.note]
     .filter(Boolean)
     .join(" · ");
 

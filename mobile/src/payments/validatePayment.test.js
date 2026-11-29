@@ -26,6 +26,7 @@ test("a filled-in form becomes a payment ready to save", () => {
       amount_minor: 24950,
       currency: "INR",
       payment_date: "2026-11-27",
+      payment_time: null, // no time given
       note: null,
       category_id: null, // Uncategorised
       payment_method_id: null, // no method picked
@@ -99,4 +100,14 @@ test("at most 10 tags, each at most 30 characters", () => {
   expect(Object.keys(validatePayment(form({ tags: eleven })).errors)).toEqual(["tags"]);
   expect(Object.keys(validatePayment(form({ tags: ["a".repeat(TAG_NAME_MAX + 1)] })).errors)).toEqual(["tags"]);
   expect(validatePayment(form({ tags: eleven.slice(0, TAGS_PER_PAYMENT_MAX) })).errors).toBeUndefined();
+});
+// --- The time ---
+
+test("a time like 14:05 is saved as it is; no time is saved as none", () => {
+  expect(validatePayment(form({ time: "14:05" })).payment.payment_time).toBe("14:05");
+  expect(validatePayment(form({ time: null })).payment.payment_time).toBeNull();
+});
+
+test.each(["25:00", "9:5", "noon"])("the time %j is refused", (time) => {
+  expect(validatePayment(form({ time })).errors.time).toBe("Pick a real time.");
 });

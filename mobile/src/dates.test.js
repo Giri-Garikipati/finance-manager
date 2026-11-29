@@ -1,4 +1,4 @@
-import { addDays, addMonths, dateTimeLabel, dayLabel, daysBetween, isRealDate, monthDays, monthLabel, monthOf, todayKey } from "./dates";
+import { addDays, addMonths, dateTimeLabel, dayLabel, daysBetween, isRealTime, nowTime, timeLabel, isRealDate, monthDays, monthLabel, monthOf, todayKey } from "./dates";
 
 test("today is the phone's own calendar day, written year-month-day", () => {
   expect(todayKey(new Date(2026, 10, 9, 23, 30))).toBe("2026-11-09"); // months count from 0
@@ -77,4 +77,23 @@ test("days between two dates count calendar days, across months and years", () =
   expect(daysBetween("2026-12-31", "2027-01-01")).toBe(1);
   expect(daysBetween("2026-10-30", "2026-11-29")).toBe(30);
   expect(daysBetween("2026-11-29", "2026-11-26")).toBe(-3); // backwards gives a minus
+});
+
+test("the current time is written 24-hour, with two digits each", () => {
+  expect(nowTime(new Date(2026, 10, 30, 9, 5))).toBe("09:05");
+  expect(nowTime(new Date(2026, 10, 30, 23, 59))).toBe("23:59");
+});
+
+test.each([
+  ["14:05", "2:05 pm"],
+  ["00:30", "12:30 am"],
+  ["12:00", "12:00 pm"],
+  ["09:05", "9:05 am"],
+])("the time %j is shown as %j", (time, label) => {
+  expect(timeLabel(time)).toBe(label);
+});
+
+test("only real times written HH:MM count", () => {
+  expect(["00:00", "09:05", "23:59"].every(isRealTime)).toBe(true);
+  expect(["24:00", "9:05", "12:60", "", null, "noon"].some(isRealTime)).toBe(false);
 });

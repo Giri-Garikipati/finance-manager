@@ -93,8 +93,8 @@ export async function saveImported(db, payments, currency) {
   await db.withTransactionAsync(async () => {
     for (const payment of payments) {
       const result = await db.runAsync(
-        `INSERT INTO payments (type, name, amount_minor, currency, payment_date, note, import_key)
-         VALUES (?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO payments (type, name, amount_minor, currency, payment_date, payment_time, note, import_key)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (import_key) DO NOTHING`,
         [
           payment.type,
@@ -102,6 +102,7 @@ export async function saveImported(db, payments, currency) {
           payment.amount,
           currency,
           payment.date,
+          payment.time ?? null,
           payment.description.length > NAME_MAX ? payment.description : null,
           payment.key,
         ]

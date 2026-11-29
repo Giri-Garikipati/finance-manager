@@ -142,3 +142,9 @@ test("a payment that came from an import never makes a new statement row 'maybe'
   expect(sorted.maybe).toEqual([]);
   expect(sorted.fresh.map((p) => p.name)).toEqual(["CARD-DOMINOS"]);
 });
+
+test("a statement row's time is saved with the payment", async () => {
+  const db = await newDatabase();
+  await saveImported(db, paymentsOf("Date,Narration,Withdrawal,Deposit\n29/11/2026 10:32:11,UPI-CHAI,60.00,"), "INR");
+  expect((await db.getFirstAsync("SELECT payment_time FROM payments")).payment_time).toBe("10:32");
+});

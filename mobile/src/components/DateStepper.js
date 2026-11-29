@@ -53,7 +53,7 @@ const makeStyles = (colours) => StyleSheet.create({
     borderWidth: 1,
     borderColor: colours.line,
   },
-  arrow: { paddingVertical: space.md, paddingHorizontal: space.lg },
+  arrow: { paddingVertical: space.md, paddingHorizontal: space.md },
   middle: { flex: 1, alignItems: "center", paddingVertical: space.sm },
   date: { fontSize: 16, fontWeight: "600", color: colours.ink },
   hint: { fontSize: 12, color: colours.muted, marginTop: 2 },

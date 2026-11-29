@@ -95,7 +95,7 @@ export function monthParts(inputs) {
  */
 export function parseBudget(text) {
   const clean = String(text ?? "").replace(/,/g, "").trim();
-  if (clean === "" || /^0+(.0{1,2})?$/.test(clean)) return { amount: null };
+  if (clean === "" || /^0+(\.0{1,2})?$/.test(clean)) return { amount: null };
   const amount = toPaise(clean);
   if (amount === null) return { error: "Enter an amount like 12000, or leave it empty to use your income." };
   return { amount };

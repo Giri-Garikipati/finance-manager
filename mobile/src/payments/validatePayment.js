@@ -1,4 +1,4 @@
-import { isRealDate } from "../dates";
+import { isRealDate, isRealTime } from "../dates";
 import { toPaise } from "../money";
 import { cleanTagNames, TAG_NAME_MAX, TAGS_PER_PAYMENT_MAX } from "../tags/tagRules";
 
@@ -9,8 +9,8 @@ export const NOTE_MAX = 500;
 /**
  * Checks what was typed into the payment form.
  *
- * `form` holds the fields as typed: { type, amount, name, date, note, currency, category,
- * methodId, tags }, where amount is text like "249.50", category is the picked category
+ * `form` holds the fields as typed: { type, amount, name, date, time, note, currency,
+ * category, methodId, tags }, where time is "14:05" or null for none, and amount is text like "249.50", category is the picked category
  * ({ id, type, ... }) or null for Uncategorised, methodId is the picked payment
  * method's id or null, and tags is a list of tag names.
  *
@@ -38,6 +38,11 @@ export function validatePayment(form) {
 
   if (!isRealDate(form.date)) {
     errors.date = "Pick a real date.";
+  }
+
+  const time = form.time ?? null;
+  if (time !== null && !isRealTime(time)) {
+    errors.time = "Pick a real time.";
   }
 
   const note = (form.note ?? "").trim();
@@ -73,6 +78,7 @@ export function validatePayment(form) {
       amount_minor: amountMinor,
       currency: form.currency,
       payment_date: form.date,
+      payment_time: time,
       note: note === "" ? null : note,
       category_id: category ? category.id : null,
       payment_method_id: form.methodId ?? null,

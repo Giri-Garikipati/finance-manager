@@ -29,6 +29,7 @@ const swiggy = {
   amount_minor: 24950,
   currency: "INR",
   payment_date: "2026-11-27",
+  payment_time: null,
   note: null,
   category_id: null,
   payment_method_id: null,
@@ -50,7 +51,7 @@ test("a saved payment comes back exactly as it was saved", async () => {
   const id = await addPayment(db, swiggy);
 
   const saved = await db.getFirstAsync(
-    "SELECT type, name, amount_minor, currency, payment_date, note, category_id, payment_method_id FROM payments WHERE id = ?",
+    "SELECT type, name, amount_minor, currency, payment_date, payment_time, note, category_id, payment_method_id FROM payments WHERE id = ?",
     [id]
   );
   expect(saved).toEqual(swiggy);
@@ -423,4 +424,25 @@ test("one sample recurring payment is paused and one is cancelled", async () => 
     { name: "Disney+ Hotstar", status: "cancelled" },
     { name: "Gym membership", status: "paused" },
   ]);
+});
+// --- Times ---
+
+test("a payment's time is saved and read back, and can be changed", async () => {
+  const db = await newDatabase();
+  const id = await addPayment(db, { ...swiggy, payment_time: "13:45" });
+  expect((await getPayment(db, id)).payment_time).toBe("13:45");
+
+  await updatePayment(db, id, { ...swiggy, payment_time: "08:05" });
+  expect((await getPayment(db, id)).payment_time).toBe("08:05");
+});
+
+test("within a day, the latest time comes first, and payments with no time come last", async () => {
+  const db = await newDatabase();
+  await addPayment(db, { ...swiggy, name: "No time" });
+  await addPayment(db, { ...swiggy, name: "Breakfast", payment_time: "08:30" });
+  await addPayment(db, { ...swiggy, name: "Dinner", payment_time: "21:10" });
+  await addPayment(db, { ...swiggy, name: "Lunch", payment_time: "13:00" });
+  await addPayment(db, { ...swiggy, name: "Next day", payment_date: "2026-11-28", payment_time: "07:00" });
+
+  expect(await names(db, { month: "2026-11" })).toEqual(["Next day", "Dinner", "Lunch", "Breakfast", "No time"]);
 });
