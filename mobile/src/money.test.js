@@ -4,6 +4,7 @@ test.each([
   ["249.50", 24950],
   ["1,249.5", 124950],
   ["80", 8000],
+  ["0.57", 57],
   [" 20 ", 2000],
 ])("toPaise(%j) is %i paise", (text, paise) => {
   expect(toPaise(text)).toBe(paise);
