@@ -1,5 +1,5 @@
 import { todayKey } from "../dates";
-import { catchUp } from "../recurring/recurringDb";
+import { catchUpOnce } from "../recurring/recurringDb";
 import { migrate } from "./migrate";
 
 // The file name of the database on the phone (in the app's own private storage).
@@ -18,9 +18,10 @@ export async function initDatabase(db) {
   }
 
   // A problem in the catch-up must never stop the app from opening, so it's caught here;
-  // it runs again next time the app opens or comes back to the front.
+  // it runs again next time the app opens or comes back to the front. catchUpOnce makes
+  // sure it never runs twice at the same moment (see CatchUpOnReturn).
   try {
-    const added = await catchUp(db, todayKey());
+    const added = await catchUpOnce(db, todayKey());
     if (added > 0) console.log(`Added ${added} payments from recurring payments`);
   } catch (error) {
     console.error("Couldn't add the payments recurring payments owe", error);

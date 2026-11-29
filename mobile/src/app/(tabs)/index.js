@@ -1,44 +1,126 @@
-import { useFocusEffect } from "expo-router";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { useFocusEffect, useRouter } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
 import { useCallback, useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
-import { countPayments } from "../../payments/paymentsDb";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import MonthSwitcher from "../../components/MonthSwitcher";
+import Segmented from "../../components/Segmented";
+import CategoryDonut from "../../dashboard/CategoryDonut";
+import { byCategory, currenciesIn, monthSummary } from "../../dashboard/dashboardDb";
+import { monthLabel, monthOf, todayKey } from "../../dates";
+import { DEFAULT_CURRENCY, formatMoney } from "../../money";
+import { UNCATEGORISED } from "../../payments/paymentsDb";
+import { listRecurring } from "../../recurring/recurringDb";
+import { summarise } from "../../recurring/summary";
 import { colours, radius, space } from "../../theme";
 
-// The Home tab. For now it shows that the database on this device is open and up to date.
-// The dashboard (step 5) will live here.
+const TYPES = [
+  { value: "expense", label: "Spending", colour: colours.accent },
+  { value: "income", label: "Income", colour: colours.good },
+];
+
+// The Home tab: the dashboard for one month. What came in and went out, how much you
+// kept, what subscriptions cost, and where the money went by category.
 export default function HomeScreen() {
   const db = useSQLiteContext();
-  const [status, setStatus] = useState(null);
+  const router = useRouter();
+  const thisMonth = monthOf(todayKey());
+  const [month, setMonth] = useState(thisMonth);
+  const [currency, setCurrency] = useState(DEFAULT_CURRENCY);
+  const [type, setType] = useState("expense"); // the category chart: spending or income
+  const [data, setData] = useState(null); // null until the first answers arrive
 
-  // Ask the database for its version and how many payments it holds, every time
-  // Home comes into view, so the count is right after adding a payment.
+  // Ask the database each time Home comes into view and whenever the month, currency or
+  // chart type changes. An older answer that arrives late is ignored.
   useFocusEffect(
     useCallback(() => {
+      let current = true;
       async function load() {
-        const { user_version } = await db.getFirstAsync("PRAGMA user_version");
-        setStatus({ version: user_version, count: await countPayments(db) });
+        const [used, summary, breakdown, recurring] = await Promise.all([
+          currenciesIn(db, month),
+          monthSummary(db, month, currency),
+          byCategory(db, month, currency, type),
+          listRecurring(db),
+        ]);
+        const subscriptions = summarise(recurring, "expense").find((group) => group.currency === currency);
+        if (current) {
+          setData({
+            currencies: [...new Set([...used, DEFAULT_CURRENCY])].sort(),
+            summary,
+            breakdown,
+            subscriptionsMonthly: subscriptions ? subscriptions.monthly : 0,
+          });
+        }
       }
       load();
-    }, [db])
+      return () => {
+        current = false;
+      };
+    }, [db, month, currency, type])
   );
+
+  // "See these payments": the Payments tab, filtered to this month and category.
+  // `at` is new each time, so tapping the same category twice still applies the filter.
+  function openPayments(category) {
+    router.push({
+      pathname: "/payments",
+      params: { month, categoryId: String(category.id ?? UNCATEGORISED), categoryLabel: category.label, at: Date.now() },
+    });
+  }
+
+  if (!data) return <View style={styles.screen} />;
+  const { summary, breakdown } = data;
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+      <MonthSwitcher month={month} thisMonth={thisMonth} onChange={setMonth} />
+
+      {/* Only shown once payments in another currency exist (euros in Germany, say). */}
+      {data.currencies.length > 1 && (
+        <Segmented
+          options={data.currencies.map((code) => ({ value: code, label: code, colour: colours.accent }))}
+          value={currency}
+          onChange={setCurrency}
+        />
+      )}
+
       <View style={styles.card}>
-        <Text style={styles.title}>Your money, on your phone</Text>
-        <Text style={styles.body}>
-          Everything you record stays on this device and works without internet. Add payments,
-          see where your money goes, and keep a backup file when you change phones.
-        </Text>
+        <View style={styles.totals}>
+          <Total label="Spent" value={formatMoney(summary.spent, currency)} />
+          <Total label="Received" value={formatMoney(summary.received, currency)} colour={colours.good} />
+          <Total
+            label="Saved"
+            value={formatMoney(summary.saved, currency)}
+            colour={summary.saved < 0 ? colours.bad : colours.ink}
+          />
+        </View>
+        <Text style={styles.body}>{savingsText(summary.savingsRate)}</Text>
+        <Pressable
+          style={({ pressed }) => [styles.link, pressed && styles.pressed]}
+          onPress={() => router.push("/subscriptions")}
+          accessibilityRole="link"
+        >
+          <Ionicons name="repeat" size={18} color={colours.accent} />
+          <Text style={styles.linkText}>
+            Subscriptions and bills: {formatMoney(data.subscriptionsMonthly, currency)} a month
+          </Text>
+          <Ionicons name="chevron-forward" size={18} color={colours.muted} />
+        </Pressable>
       </View>
 
       <View style={styles.card}>
-        <Text style={styles.label}>Database</Text>
-        <Text style={styles.value}>{status ? `Ready, version ${status.version}` : "Opening…"}</Text>
-        {status && (
+        <Text style={styles.title}>{type === "income" ? "Where your money came from" : "Where your money went"}</Text>
+        <Segmented options={TYPES} value={type} onChange={setType} />
+        {breakdown.total > 0 ? (
+          <CategoryDonut
+            breakdown={breakdown}
+            currency={currency}
+            label={type === "income" ? "received" : "spent"}
+            onOpenPayments={openPayments}
+          />
+        ) : (
           <Text style={styles.body}>
-            {status.count === 1 ? "1 payment saved" : `${status.count} payments saved`}
+            {type === "income" ? "Nothing came in" : "Nothing spent"} in {monthLabel(month)} yet.
           </Text>
         )}
       </View>
@@ -46,19 +128,42 @@ export default function HomeScreen() {
   );
 }
 
+/** The savings rate in words. */
+function savingsText(rate) {
+  if (rate === null) return "No money came in this month, so there’s no savings rate.";
+  if (rate >= 0) return `You kept ${rate}% of what came in.`;
+  return `You spent ${-rate}% more than came in.`;
+}
+
+function Total({ label, value, colour = colours.ink }) {
+  return (
+    <View style={styles.total}>
+      <Text style={styles.totalLabel}>{label}</Text>
+      <Text style={[styles.totalValue, { color: colour }]} numberOfLines={1} adjustsFontSizeToFit>
+        {value}
+      </Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colours.ground },
-  content: { padding: space.lg, gap: space.md },
+  content: { padding: space.lg, gap: space.md, paddingBottom: space.xl * 2 },
   card: {
     backgroundColor: colours.surface,
     borderRadius: radius,
     borderWidth: 1,
     borderColor: colours.line,
     padding: space.lg,
-    gap: space.sm,
+    gap: space.md,
   },
-  title: { fontSize: 20, fontWeight: "700", color: colours.ink },
+  title: { fontSize: 17, fontWeight: "700", color: colours.ink },
   body: { fontSize: 15, lineHeight: 22, color: colours.muted },
-  label: { fontSize: 13, fontWeight: "600", color: colours.muted },
-  value: { fontSize: 22, fontWeight: "700", color: colours.ink },
+  totals: { flexDirection: "row", gap: space.md },
+  total: { flex: 1, minWidth: 0, gap: 2 },
+  totalLabel: { fontSize: 13, fontWeight: "600", color: colours.muted },
+  totalValue: { fontSize: 17, fontWeight: "700", fontVariant: ["tabular-nums"] },
+  link: { flexDirection: "row", alignItems: "center", gap: space.sm, paddingTop: space.xs },
+  pressed: { opacity: 0.7 },
+  linkText: { flex: 1, fontSize: 15, fontWeight: "600", color: colours.accent },
 });

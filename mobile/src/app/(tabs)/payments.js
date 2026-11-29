@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import Animated, { FadeIn, FadeOut, LinearTransition } from "react-native-reanimated";
 import CategoryPicker from "../../categories/CategoryPicker";
@@ -37,6 +37,21 @@ export default function PaymentsScreen() {
   const [tag, setTag] = useState(null);
   const [tagChoices, setTagChoices] = useState(null); // the tags, while their list is open
   const [payments, setPayments] = useState(null); // null until the first answer arrives
+
+  // Opened from the dashboard's "See these payments": start with that month and category.
+  // (`at` changes on every tap, so tapping the same category again applies it again.)
+  const params = useLocalSearchParams();
+  useEffect(() => {
+    if (!params.at) return;
+    if (params.month) setMonth(params.month);
+    if (params.categoryId) {
+      const id = params.categoryId === UNCATEGORISED ? UNCATEGORISED : Number(params.categoryId);
+      setCategory({ id, label: params.categoryLabel ?? "" });
+    }
+    setSearch("");
+    setMethod(null);
+    setTag(null);
+  }, [params.at]);
 
   // Ask the database whenever this tab comes into view (for example, back from changing a
   // payment) and whenever the month, search or a filter changes. If you type quickly, an

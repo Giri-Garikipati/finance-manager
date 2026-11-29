@@ -21,12 +21,14 @@ export default function TestDataCard() {
   const db = useSQLiteContext();
   const [count, setCount] = useState(null);
   const [recurringCount, setRecurringCount] = useState(0);
+  const [version, setVersion] = useState(null); // the database's version (its last change's number)
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [message, setMessage] = useState("");
 
   const refresh = useCallback(async () => {
     setCount(await countPayments(db));
     setRecurringCount(await countRecurring(db));
+    setVersion((await db.getFirstAsync("PRAGMA user_version")).user_version);
   }, [db]);
 
   // Count again every time Settings comes into view, for example after adding a payment.
@@ -54,6 +56,7 @@ export default function TestDataCard() {
   return (
     <View style={styles.card}>
       <Text style={styles.title}>Test data (preview only)</Text>
+      {version !== null && <Text style={styles.body}>Database ready, version {version}.</Text>}
       <Text style={styles.body}>
         {count === null
           ? "Counting…"
