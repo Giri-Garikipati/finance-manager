@@ -1,7 +1,15 @@
 /** @jest-environment node */
 import { openMemoryDatabase } from "../db/memoryDatabase";
 import { migrate } from "../db/migrate";
-import { addPayment, countPayments, deleteAllPayments } from "./paymentsDb";
+import {
+  addPayment,
+  countPayments,
+  deleteAllPayments,
+  deletePayment,
+  getPayment,
+  listPayments,
+  updatePayment,
+} from "./paymentsDb";
 import { loadSamplePayments, samplePayments } from "./samplePayments";
 
 const TODAY = "2026-11-29";
@@ -74,4 +82,114 @@ test("sample payments include both income and expenses, all in rupees", () => {
   const payments = samplePayments(TODAY);
   expect(new Set(payments.map((payment) => payment.type))).toEqual(new Set(["income", "expense"]));
   expect(payments.every((payment) => payment.currency === "INR")).toBe(true);
+});
+
+// --- Listing a month, with search ---
+
+/** The names of the payments listPayments finds, in the order it gives them. */
+async function names(db, query) {
+  return (await listPayments(db, query)).map((payment) => payment.name);
+}
+
+test("a month includes its first and last day, and nothing from the months around it", async () => {
+  const db = await newDatabase();
+  for (const [name, date] of [
+    ["Last day of January", "2028-01-31"],
+    ["First of February", "2028-02-01"],
+    ["Leap day", "2028-02-29"],
+    ["First of March", "2028-03-01"],
+  ]) {
+    await addPayment(db, { ...swiggy, name, payment_date: date });
+  }
+
+  expect(await names(db, { month: "2028-02" })).toEqual(["Leap day", "First of February"]);
+});
+
+test("December and January are kept apart across the new year", async () => {
+  const db = await newDatabase();
+  await addPayment(db, { ...swiggy, name: "New Year's Eve", payment_date: "2026-12-31" });
+  await addPayment(db, { ...swiggy, name: "New Year's Day", payment_date: "2027-01-01" });
+
+  expect(await names(db, { month: "2026-12" })).toEqual(["New Year's Eve"]);
+  expect(await names(db, { month: "2027-01" })).toEqual(["New Year's Day"]);
+});
+
+test("newest day first; on the same day, the one added last first", async () => {
+  const db = await newDatabase();
+  await addPayment(db, { ...swiggy, name: "Older", payment_date: "2026-11-20" });
+  await addPayment(db, { ...swiggy, name: "Morning", payment_date: "2026-11-27" });
+  await addPayment(db, { ...swiggy, name: "Evening", payment_date: "2026-11-27" });
+
+  expect(await names(db, { month: "2026-11" })).toEqual(["Evening", "Morning", "Older"]);
+});
+
+test("search ignores upper and lower case, and looks in notes too", async () => {
+  const db = await newDatabase();
+  await addPayment(db, { ...swiggy, name: "Swiggy order" });
+  await addPayment(db, { ...swiggy, name: "Dinner", note: "via SWIGGY" });
+  await addPayment(db, { ...swiggy, name: "Metro card" });
+
+  expect(await names(db, { month: "2026-11", search: "swig" })).toEqual(["Dinner", "Swiggy order"]);
+});
+
+test("an empty search (or only spaces) shows everything", async () => {
+  const db = await newDatabase();
+  await addPayment(db, swiggy);
+  await addPayment(db, { ...swiggy, name: "Metro card" });
+
+  expect(await names(db, { month: "2026-11", search: "   " })).toHaveLength(2);
+});
+
+test.each([
+  ["%", "50% off deal"],
+  ["_", "file_name"],
+])("a typed %j is searched for as itself, not as a wildcard", async (search, match) => {
+  const db = await newDatabase();
+  await addPayment(db, { ...swiggy, name: match });
+  await addPayment(db, { ...swiggy, name: "Metro card" });
+
+  expect(await names(db, { month: "2026-11", search })).toEqual([match]);
+});
+
+// --- Getting, changing and deleting one payment ---
+
+test("one payment can be fetched by its id; a missing one gives null", async () => {
+  const db = await newDatabase();
+  const id = await addPayment(db, swiggy);
+
+  expect(await getPayment(db, id)).toEqual({ id, ...swiggy });
+  expect(await getPayment(db, id + 100)).toBeNull();
+});
+
+test("changing a payment updates it and its last-changed time, and nothing else", async () => {
+  const db = await newDatabase();
+  const id = await addPayment(db, swiggy);
+  const otherId = await addPayment(db, { ...swiggy, name: "Metro card" });
+  // Pretend both were last changed long ago, so a new time is easy to spot.
+  await db.runAsync("UPDATE payments SET updated_at = '2020-01-01 00:00:00'");
+
+  const changed = await updatePayment(db, id, { ...swiggy, name: "Zomato order", amount_minor: 31500, note: "Late" });
+
+  expect(changed).toBe(true);
+  expect(await getPayment(db, id)).toEqual({ id, ...swiggy, name: "Zomato order", amount_minor: 31500, note: "Late" });
+  const times = await db.getAllAsync("SELECT id, updated_at FROM payments ORDER BY id");
+  expect(times[0].updated_at > "2020-01-01 00:00:00").toBe(true);
+  expect(times[1]).toEqual({ id: otherId, updated_at: "2020-01-01 00:00:00" });
+});
+
+test("changing a payment that doesn't exist changes nothing", async () => {
+  const db = await newDatabase();
+
+  expect(await updatePayment(db, 999, swiggy)).toBe(false);
+  expect(await countPayments(db)).toBe(0);
+});
+
+test("deleting a payment removes only that one", async () => {
+  const db = await newDatabase();
+  const id = await addPayment(db, swiggy);
+  await addPayment(db, { ...swiggy, name: "Metro card" });
+
+  expect(await deletePayment(db, id)).toBe(true);
+  expect(await names(db, { month: "2026-11" })).toEqual(["Metro card"]);
+  expect(await deletePayment(db, id)).toBe(false); // already gone
 });

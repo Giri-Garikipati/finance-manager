@@ -1,4 +1,4 @@
-import { currencySymbol, formatMoney, toPaise } from "./money";
+import { currencySymbol, formatMoney, toAmountText, toPaise } from "./money";
 
 test.each([
   ["249.50", 24950],
@@ -31,4 +31,17 @@ test("currency symbols, with the code for any other currency", () => {
   expect(currencySymbol("INR")).toBe("₹");
   expect(currencySymbol("EUR")).toBe("€");
   expect(currencySymbol("USD")).toBe("USD");
+});
+
+test.each([
+  [24950, "249.50"],
+  [8000, "80.00"],
+  [5, "0.05"],
+  [1500000, "15000.00"],
+])("%i paise is shown in the form as %j", (paise, text) => {
+  expect(toAmountText(paise)).toBe(text);
+});
+
+test.each([1, 57, 24950, 999999999999])("%i paise survives a trip through the form", (paise) => {
+  expect(toPaise(toAmountText(paise))).toBe(paise);
 });

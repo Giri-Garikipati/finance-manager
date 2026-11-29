@@ -1,5 +1,5 @@
-import ComingSoon from "../components/ComingSoon";
-import TestDataCard from "../payments/TestDataCard";
+import ComingSoon from "../../components/ComingSoon";
+import TestDataCard from "../../payments/TestDataCard";
 
 export default function SettingsScreen() {
   return (

@@ -33,3 +33,10 @@ export function toPaise(text) {
   const paise = Number(whole) * 100 + Number((fraction + "00").slice(0, 2));
   return paise > 0 ? paise : null;
 }
+
+/** Whole paise -> text for the form to show: 24950 -> "249.50" (toPaise in reverse). */
+export function toAmountText(amountMinor) {
+  const rupees = Math.floor(amountMinor / 100);
+  const paise = String(amountMinor % 100).padStart(2, "0");
+  return `${rupees}.${paise}`;
+}

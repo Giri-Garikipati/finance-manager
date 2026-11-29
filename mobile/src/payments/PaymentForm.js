@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-
 import DateStepper from "../components/DateStepper";
 import Segmented from "../components/Segmented";
 import { todayKey } from "../dates";
-import { currencySymbol, DEFAULT_CURRENCY } from "../money";
+import { currencySymbol, DEFAULT_CURRENCY, toAmountText } from "../money";
 import { colours, radius, space } from "../theme";
 import { NAME_MAX, NOTE_MAX, validatePayment } from "./validatePayment";
 
@@ -15,18 +15,26 @@ const TYPES = [
 /**
  * The payment form. It checks what was typed (validatePayment) and, if everything is
  * right, hands the finished payment to `onSave`. Saving it is the screen's job, so the
- * same form can add a new payment now and change an existing one later.
+ * same form adds a new payment (Add tab) and changes an existing one (payment/[id]).
+ *
+ * payment:   a saved payment to start from, when changing one; empty for a new one
+ * saveLabel: the button's text; "Save expense" / "Save income" if not given
+ * children:  anything to show below the button (the Delete button when changing one)
  */
-export default function PaymentForm({ onSave }) {
+export default function PaymentForm({ payment, onSave, saveLabel, children }) {
   const today = todayKey();
-  const [form, setForm] = useState({
-    type: "expense",
-    amount: "",
-    name: "",
-    date: today,
-    note: "",
-    currency: DEFAULT_CURRENCY,
-  });
+  const [form, setForm] = useState(() =>
+    payment
+      ? {
+          type: payment.type,
+          amount: toAmountText(payment.amount_minor), // 24950 -> "249.50"
+          name: payment.name,
+          date: payment.payment_date,
+          note: payment.note ?? "",
+          currency: payment.currency,
+        }
+      : { type: "expense", amount: "", name: "", date: today, note: "", currency: DEFAULT_CURRENCY }
+  );
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
 
@@ -111,8 +119,10 @@ export default function PaymentForm({ onSave }) {
         disabled={saving}
         accessibilityRole="button"
       >
-        <Text style={styles.buttonText}>{saving ? "Saving…" : `Save ${form.type}`}</Text>
+        <Text style={styles.buttonText}>{saving ? "Saving…" : (saveLabel ?? `Save ${form.type}`)}</Text>
       </Pressable>
+
+      {children}
     </ScrollView>
   );
 }

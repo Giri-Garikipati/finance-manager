@@ -1,7 +1,8 @@
 import { useFocusEffect } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
 import { useCallback, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
+import Button from "../components/Button";
 import { todayKey } from "../dates";
 import { colours, radius, space } from "../theme";
 import { countPayments, deleteAllPayments } from "./paymentsDb";
@@ -68,23 +69,6 @@ export default function TestDataCard() {
   );
 }
 
-function Button({ label, onPress, colour, outline = false, disabled = false }) {
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityRole="button"
-      style={({ pressed }) => [
-        styles.button,
-        outline ? styles.outline : { backgroundColor: colour },
-        (pressed || disabled) && { opacity: disabled ? 0.4 : 0.8 },
-      ]}
-    >
-      <Text style={[styles.buttonText, outline && { color: colours.ink }]}>{label}</Text>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   card: {
     backgroundColor: colours.surface,
@@ -98,8 +82,5 @@ const styles = StyleSheet.create({
   body: { fontSize: 15, lineHeight: 22, color: colours.muted },
   confirm: { gap: space.sm },
   row: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
-  button: { borderRadius: radius, paddingVertical: space.md, paddingHorizontal: space.lg },
-  outline: { borderWidth: 1, borderColor: colours.line, backgroundColor: colours.surface },
-  buttonText: { color: "#FFFFFF", fontSize: 15, fontWeight: "600" },
   message: { fontSize: 14, color: colours.good, fontWeight: "600" },
 });

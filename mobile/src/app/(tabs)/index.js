@@ -2,8 +2,8 @@ import { useFocusEffect } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
 import { useCallback, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
-import { countPayments } from "../payments/paymentsDb";
-import { colours, radius, space } from "../theme";
+import { countPayments } from "../../payments/paymentsDb";
+import { colours, radius, space } from "../../theme";
 
 // The Home tab. For now it shows that the database on this device is open and up to date.
 // The dashboard (step 5) will live here.

@@ -1,4 +1,4 @@
-import { addDays, dayLabel, isRealDate, todayKey } from "./dates";
+import { addDays, addMonths, dayLabel, isRealDate, monthDays, monthLabel, monthOf, todayKey } from "./dates";
 
 test("today is the phone's own calendar day, written year-month-day", () => {
   expect(todayKey(new Date(2026, 10, 9, 23, 30))).toBe("2026-11-09"); // months count from 0
@@ -35,4 +35,33 @@ test.each([
   ["2025-12-31", "2026-11-29", "Wed, 31 Dec 2025"],
 ])("%s seen on %s reads %j", (key, today, label) => {
   expect(dayLabel(key, today)).toBe(label);
+});
+
+// --- Months ---
+
+test("a date's month", () => {
+  expect(monthOf("2026-11-27")).toBe("2026-11");
+});
+
+test.each([
+  ["2026-11", 1, "2026-12"],
+  ["2026-12", 1, "2027-01"], // into the next year
+  ["2027-01", -1, "2026-12"], // back into last year
+  ["2026-11", -12, "2025-11"],
+])("%s plus %i month is %s", (month, count, result) => {
+  expect(addMonths(month, count)).toBe(result);
+});
+
+test.each([
+  ["2026-11", "2026-11-01", "2026-11-30"],
+  ["2026-12", "2026-12-01", "2026-12-31"],
+  ["2028-02", "2028-02-01", "2028-02-29"], // leap year
+  ["2027-02", "2027-02-01", "2027-02-28"],
+])("%s runs from %s to %s", (month, first, last) => {
+  expect(monthDays(month)).toEqual({ first, last });
+});
+
+test("months are shown in full", () => {
+  expect(monthLabel("2026-11")).toBe("November 2026");
+  expect(monthLabel("2027-01")).toBe("January 2027");
 });

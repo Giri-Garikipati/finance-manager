@@ -2,8 +2,14 @@
 // time zone. Written this way they sort correctly as plain text, so the database can
 // find "everything in November" quickly.
 
+// Months are written like "2026-11".
+
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const FULL_MONTH_NAMES = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
 
 function twoDigits(number) {
   return String(number).padStart(2, "0");
@@ -49,4 +55,30 @@ export function dayLabel(key, today) {
   if (key === addDays(today, 1)) return `Tomorrow, ${shortDate}`;
   const weekday = DAY_NAMES[new Date(year, month - 1, day, 12).getDay()];
   return `${weekday}, ${shortDate}`;
+}
+
+/** The month a date is in: "2026-11-27" -> "2026-11". */
+export function monthOf(key) {
+  return key.slice(0, 7);
+}
+
+/** "2026-12" plus 1 month -> "2027-01". Negative numbers go back. */
+export function addMonths(month, count) {
+  const [year, monthNumber] = month.split("-").map(Number);
+  const date = new Date(year, monthNumber - 1 + count, 1, 12);
+  return `${date.getFullYear()}-${twoDigits(date.getMonth() + 1)}`;
+}
+
+/** The first and last day of a month: "2028-02" -> { first: "2028-02-01", last: "2028-02-29" }. */
+export function monthDays(month) {
+  const [year, monthNumber] = month.split("-").map(Number);
+  // Day 0 of the next month is the last day of this one.
+  const lastDay = new Date(year, monthNumber, 0, 12).getDate();
+  return { first: `${month}-01`, last: `${month}-${twoDigits(lastDay)}` };
+}
+
+/** "2026-11" -> "November 2026". */
+export function monthLabel(month) {
+  const [year, monthNumber] = month.split("-").map(Number);
+  return `${FULL_MONTH_NAMES[monthNumber - 1]} ${year}`;
 }

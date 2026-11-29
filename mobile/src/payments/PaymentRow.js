@@ -1,0 +1,51 @@
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { formatMoney } from "../money";
+import { colours, space } from "../theme";
+
+/** One payment in the history: name and note on the left, amount on the right. */
+export default function PaymentRow({ payment, onPress }) {
+  const income = payment.type === "income";
+  const amount = formatMoney(payment.amount_minor, payment.currency);
+
+  return (
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+      accessibilityRole="button"
+      accessibilityLabel={`${payment.name}, ${income ? "received" : "spent"} ${amount}`}
+      accessibilityHint="Opens it to change or delete"
+    >
+      <View style={styles.text}>
+        <Text style={styles.name} numberOfLines={1}>
+          {payment.name}
+        </Text>
+        {payment.note && (
+          <Text style={styles.note} numberOfLines={1}>
+            {payment.note}
+          </Text>
+        )}
+      </View>
+      <Text style={[styles.amount, income && styles.income]}>
+        {income ? "+" : ""}
+        {amount}
+      </Text>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.md,
+    paddingVertical: space.md,
+    paddingHorizontal: space.lg,
+    backgroundColor: colours.surface,
+  },
+  pressed: { backgroundColor: colours.ground },
+  text: { flex: 1, minWidth: 0 }, // minWidth 0 lets a long name shorten with "…" instead of pushing the amount off
+  name: { fontSize: 16, fontWeight: "600", color: colours.ink },
+  note: { fontSize: 13, color: colours.muted, marginTop: 2 },
+  amount: { fontSize: 16, fontWeight: "700", color: colours.ink, fontVariant: ["tabular-nums"] },
+  income: { color: colours.good },
+});

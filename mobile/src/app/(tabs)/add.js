@@ -1,10 +1,10 @@
 import { useSQLiteContext } from "expo-sqlite";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
-import Toast from "../components/Toast";
-import { formatMoney } from "../money";
-import PaymentForm from "../payments/PaymentForm";
-import { addPayment } from "../payments/paymentsDb";
+import Toast from "../../components/Toast";
+import { formatMoney } from "../../money";
+import PaymentForm from "../../payments/PaymentForm";
+import { addPayment } from "../../payments/paymentsDb";
 
 // The Add tab: the payment form, plus a "Saved" banner after each payment.
 export default function AddScreen() {
