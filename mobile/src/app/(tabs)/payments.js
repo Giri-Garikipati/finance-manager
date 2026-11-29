@@ -4,15 +4,19 @@ import { useSQLiteContext } from "expo-sqlite";
 import { useCallback, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import Animated, { FadeIn, FadeOut, LinearTransition } from "react-native-reanimated";
+import CategoryPicker from "../../categories/CategoryPicker";
+import { categoryLabel } from "../../categories/tree";
+import FilterChip from "../../components/FilterChip";
 import MonthSwitcher from "../../components/MonthSwitcher";
 import { dayLabel, monthLabel, monthOf, todayKey } from "../../dates";
 import { DEFAULT_CURRENCY, formatMoney } from "../../money";
 import { groupByDay, totals } from "../../payments/history";
 import PaymentRow from "../../payments/PaymentRow";
-import { listPayments } from "../../payments/paymentsDb";
+import { listPayments, UNCATEGORISED } from "../../payments/paymentsDb";
 import { colours, radius, space } from "../../theme";
 
-// The Payments tab: one month of payments, grouped by day, with totals and a search box.
+// The Payments tab: one month of payments, grouped by day, with totals, a search box and
+// a category filter.
 export default function PaymentsScreen() {
   const db = useSQLiteContext();
   const router = useRouter();
@@ -20,27 +24,37 @@ export default function PaymentsScreen() {
   const thisMonth = monthOf(today);
   const [month, setMonth] = useState(thisMonth);
   const [search, setSearch] = useState("");
+  // null for all categories, or { id, label }; id is UNCATEGORISED for payments without one.
+  const [category, setCategory] = useState(null);
+  const [pickingCategory, setPickingCategory] = useState(false);
   const [payments, setPayments] = useState(null); // null until the first answer arrives
 
   // Ask the database whenever this tab comes into view (for example, back from changing a
-  // payment) and whenever the month or the search changes. If you type quickly, an older
+  // payment) and whenever the month, search or filter changes. If you type quickly, an older
   // answer that arrives late is ignored ("current" becomes false when a newer ask starts).
   useFocusEffect(
     useCallback(() => {
       let current = true;
-      listPayments(db, { month, search }).then((rows) => {
+      listPayments(db, { month, search, categoryId: category ? category.id : null }).then((rows) => {
         if (current) setPayments(rows);
       });
       return () => {
         current = false;
       };
-    }, [db, month, search])
+    }, [db, month, search, category])
   );
+
+  function pickCategory(choice) {
+    setCategory(choice);
+    setPickingCategory(false);
+  }
 
   const list = payments ?? [];
   const searching = search.trim() !== "";
   // With no payments there are no totals; show 0 in the usual currency instead.
   const monthTotals = list.length > 0 ? totals(list) : [{ currency: DEFAULT_CURRENCY, spent: 0, received: 0 }];
+  // Says which filters the totals follow, like: matching “swig” · in Food & dining
+  const filters = [searching && `matching “${search.trim()}”`, category && `in ${category.label}`].filter(Boolean);
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
@@ -59,7 +73,7 @@ export default function PaymentsScreen() {
             </View>
           </View>
         ))}
-        {searching && <Text style={styles.hint}>Only payments matching “{search.trim()}”</Text>}
+        {filters.length > 0 && <Text style={styles.hint}>Only payments {filters.join(" · ")}</Text>}
       </View>
 
       <View style={styles.searchBox}>
@@ -81,14 +95,40 @@ export default function PaymentsScreen() {
         )}
       </View>
 
+      <View style={styles.filterRow}>
+        <FilterChip
+          label={category ? category.label : "Category"}
+          active={!!category}
+          onPress={() => setPickingCategory(true)}
+          onClear={() => setCategory(null)}
+        />
+      </View>
+      <CategoryPicker
+        visible={pickingCategory}
+        title="Show payments in"
+        types={["expense", "income"]}
+        selectedId={category?.id}
+        extraChoices={[
+          { key: "all", label: "All categories", selected: !category, onPress: () => pickCategory(null) },
+          {
+            key: "none",
+            label: "Uncategorised",
+            selected: category?.id === UNCATEGORISED,
+            onPress: () => pickCategory({ id: UNCATEGORISED, label: "Uncategorised" }),
+          },
+        ]}
+        onPick={(picked) => pickCategory({ id: picked.id, label: categoryLabel(picked) })}
+        onClose={() => setPickingCategory(false)}
+      />
+
       {payments !== null && list.length === 0 && (
         <View style={styles.card}>
           <Text style={styles.empty}>
-            {searching
-              ? `Nothing matches “${search.trim()}” in ${monthLabel(month)}.`
+            {filters.length > 0
+              ? `No payments ${filters.join(" · ")} in ${monthLabel(month)}.`
               : `No payments in ${monthLabel(month)}.`}
           </Text>
-          {!searching && <Text style={styles.hint}>Payments you add on the Add tab appear here.</Text>}
+          {filters.length === 0 && <Text style={styles.hint}>Payments you add on the Add tab appear here.</Text>}
         </View>
       )}
 
@@ -155,6 +195,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.md,
   },
   searchInput: { flex: 1, minWidth: 0, fontSize: 16, color: colours.ink, paddingVertical: space.md },
+  filterRow: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
   empty: { fontSize: 16, fontWeight: "600", color: colours.ink },
   day: { gap: space.xs },
   dayHeader: { flexDirection: "row", justifyContent: "space-between", paddingHorizontal: space.xs },

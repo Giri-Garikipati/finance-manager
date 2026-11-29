@@ -9,9 +9,13 @@ function form(changes = {}) {
     date: "2026-11-27",
     note: "",
     currency: "INR",
+    category: null,
     ...changes,
   };
 }
+
+const foodDelivery = { id: 5, name: "Food delivery", type: "expense", parent_name: "Food & dining" };
+const moneyFromHome = { id: 108, name: "Money from home", type: "income", parent_name: "Income" };
 
 test("a filled-in form becomes a payment ready to save", () => {
   expect(validatePayment(form())).toEqual({
@@ -22,8 +26,19 @@ test("a filled-in form becomes a payment ready to save", () => {
       currency: "INR",
       payment_date: "2026-11-27",
       note: null,
+      category_id: null, // Uncategorised
     },
   });
+});
+
+test("the picked category is saved by its id", () => {
+  expect(validatePayment(form({ category: foodDelivery })).payment.category_id).toBe(5);
+  expect(validatePayment(form({ type: "income", category: moneyFromHome })).payment.category_id).toBe(108);
+});
+
+test("an expense can't be in an income category, or the other way round", () => {
+  expect(Object.keys(validatePayment(form({ category: moneyFromHome })).errors)).toEqual(["category"]);
+  expect(Object.keys(validatePayment(form({ type: "income", category: foodDelivery })).errors)).toEqual(["category"]);
 });
 
 test("spaces around the name and note are removed", () => {

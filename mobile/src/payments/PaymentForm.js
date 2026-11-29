@@ -1,5 +1,8 @@
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import CategoryPicker from "../categories/CategoryPicker";
+import { categoryLabel } from "../categories/tree";
 import DateStepper from "../components/DateStepper";
 import Segmented from "../components/Segmented";
 import { todayKey } from "../dates";
@@ -32,16 +35,41 @@ export default function PaymentForm({ payment, onSave, saveLabel, children }) {
           date: payment.payment_date,
           note: payment.note ?? "",
           currency: payment.currency,
+          category: payment.category_id
+            ? {
+                id: payment.category_id,
+                name: payment.category_name,
+                type: payment.category_type,
+                parent_name: payment.category_parent_name,
+              }
+            : null,
         }
-      : { type: "expense", amount: "", name: "", date: today, note: "", currency: DEFAULT_CURRENCY }
+      : { type: "expense", amount: "", name: "", date: today, note: "", currency: DEFAULT_CURRENCY, category: null }
   );
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
+  const [pickingCategory, setPickingCategory] = useState(false);
 
   function update(field, value) {
     setForm((current) => ({ ...current, [field]: value }));
     // Once a field is changed, its old error message goes away.
     setErrors((current) => ({ ...current, [field]: undefined }));
+  }
+
+  // Switching between expense and income clears a category that no longer fits
+  // (an expense can't be in Income).
+  function changeType(type) {
+    setForm((current) => ({
+      ...current,
+      type,
+      category: current.category && current.category.type !== type ? null : current.category,
+    }));
+    setErrors((current) => ({ ...current, type: undefined, category: undefined }));
+  }
+
+  function pickCategory(category) {
+    update("category", category);
+    setPickingCategory(false);
   }
 
   async function save() {
@@ -66,7 +94,7 @@ export default function PaymentForm({ payment, onSave, saveLabel, children }) {
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled" // a tap on Save works even while the keyboard is open
     >
-      <Segmented options={TYPES} value={form.type} onChange={(type) => update("type", type)} />
+      <Segmented options={TYPES} value={form.type} onChange={changeType} />
 
       <Field label="Amount" error={errors.amount}>
         <View style={[styles.box, styles.amountRow]}>
@@ -93,6 +121,32 @@ export default function PaymentForm({ payment, onSave, saveLabel, children }) {
           placeholderTextColor={colours.placeholder}
           maxLength={NAME_MAX}
           accessibilityLabel="What was it?"
+        />
+      </Field>
+
+      <Field label="Category" error={errors.category}>
+        <Pressable
+          style={[styles.box, styles.pickRow]}
+          onPress={() => setPickingCategory(true)}
+          accessibilityRole="button"
+          accessibilityLabel={`Category: ${categoryLabel(form.category)}`}
+          accessibilityHint="Opens the list of categories"
+        >
+          <Text style={[styles.pickText, !form.category && styles.pickTextEmpty]} numberOfLines={1}>
+            {categoryLabel(form.category)}
+          </Text>
+          <Ionicons name="chevron-forward" size={20} color={colours.muted} />
+        </Pressable>
+        <CategoryPicker
+          visible={pickingCategory}
+          title={form.type === "income" ? "Income category" : "Spending category"}
+          types={[form.type]}
+          selectedId={form.category?.id}
+          extraChoices={[
+            { key: "none", label: "No category (Uncategorised)", selected: !form.category, onPress: () => pickCategory(null) },
+          ]}
+          onPick={pickCategory}
+          onClose={() => setPickingCategory(false)}
         />
       </Field>
 
@@ -157,6 +211,9 @@ const styles = StyleSheet.create({
   // wide by default, which at this font size is wider than a phone screen.
   amount: { flex: 1, minWidth: 0, fontSize: 36, fontWeight: "700", fontVariant: ["tabular-nums"] },
   note: { minHeight: 80, textAlignVertical: "top" },
+  pickRow: { flexDirection: "row", alignItems: "center", gap: space.sm, padding: space.md },
+  pickText: { flex: 1, fontSize: 16, color: colours.ink },
+  pickTextEmpty: { color: colours.placeholder },
   button: { borderRadius: radius, paddingVertical: space.lg, alignItems: "center" },
   pressed: { opacity: 0.8 },
   buttonText: { color: "#FFFFFF", fontSize: 17, fontWeight: "700" },

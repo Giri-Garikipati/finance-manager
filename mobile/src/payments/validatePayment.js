@@ -8,8 +8,9 @@ export const NOTE_MAX = 500;
 /**
  * Checks what was typed into the payment form.
  *
- * `form` holds the fields as typed: { type, amount, name, date, note, currency },
- * where amount is text like "249.50".
+ * `form` holds the fields as typed: { type, amount, name, date, note, currency, category },
+ * where amount is text like "249.50" and category is the picked category
+ * ({ id, type, ... }) or null for Uncategorised.
  *
  * Returns { payment } ready to save (amount in whole paise, note null if empty),
  * or { errors } with a plain-words message for each field that's wrong.
@@ -46,6 +47,12 @@ export function validatePayment(form) {
     errors.currency = "Choose a currency.";
   }
 
+  // An expense can't be in an income category, and the other way round.
+  const category = form.category ?? null;
+  if (category && category.type !== form.type) {
+    errors.category = `This category is for ${category.type}. Pick another, or none.`;
+  }
+
   if (Object.keys(errors).length > 0) {
     return { errors };
   }
@@ -57,6 +64,7 @@ export function validatePayment(form) {
       currency: form.currency,
       payment_date: form.date,
       note: note === "" ? null : note,
+      category_id: category ? category.id : null,
     },
   };
 }

@@ -1,6 +1,7 @@
 // Realistic fake payments for trying the app in the preview: about three months of a
 // student's spending in India. Never real data. Only the preview shows the button that
 // loads them (see the Settings screen).
+import { listCategories } from "../categories/categoriesDb";
 import { addDays } from "../dates";
 import { addPayment } from "./paymentsDb";
 
@@ -66,7 +67,36 @@ const SAMPLES = [
   [87, "expense", "Uber to college", 20500, null],
 ];
 
-/** The sample payments, dated backwards from `today` so they always look recent. */
+// Which starter category each sample goes in: [main category, sub-category or null].
+// "Photocopies and print-outs" is left out on purpose, to show an Uncategorised payment.
+const SAMPLE_CATEGORIES = {
+  "Chai and samosa": ["Food & dining", "Street food"],
+  "Swiggy order": ["Food & dining", "Food delivery"],
+  "Zomato order": ["Food & dining", "Food delivery"],
+  "Blinkit groceries": ["Food & dining", "Groceries"],
+  "Hostel mess fee": ["Food & dining", null], // a main category on its own
+  "Metro card recharge": ["Transport", "Metro & bus"],
+  "Uber to college": ["Transport", "Auto & cab"],
+  "Rapido ride": ["Transport", "Auto & cab"],
+  "Mobile recharge": ["Bills & utilities", "Mobile recharge"],
+  "Electricity bill share": ["Bills & utilities", "Electricity"],
+  "Spotify": ["Subscriptions", "Music streaming"],
+  "Netflix": ["Subscriptions", "Video streaming"],
+  "Amazon - phone case": ["Shopping", "Electronics"],
+  "Amazon - earphones": ["Shopping", "Electronics"],
+  "Movie tickets": ["Entertainment", "Movies"],
+  "Gym membership": ["Health", "Gym & fitness"],
+  "Books - DBMS textbook": ["Education", "Books"],
+  "Haircut": ["Personal care", "Salon & haircut"],
+  "Pocket money from home": ["Income", "Money from home"],
+  "Tutoring payment": ["Income", "Part-time job"],
+  "Freelance website project": ["Income", "Freelance"],
+};
+
+/**
+ * The sample payments, dated backwards from `today` so they always look recent.
+ * Each has `categoryPath` ([main, sub]) instead of an id, because ids differ per phone.
+ */
 export function samplePayments(today) {
   return SAMPLES.map(([daysAgo, type, name, amountMinor, note]) => ({
     type,
@@ -75,15 +105,25 @@ export function samplePayments(today) {
     currency: "INR",
     payment_date: addDays(today, -daysAgo),
     note,
+    categoryPath: SAMPLE_CATEGORIES[name] ?? null,
   }));
 }
 
-/** Saves all sample payments at once (all or nothing). Returns how many were added. */
+/**
+ * Saves all sample payments at once (all or nothing). Returns how many were added.
+ * A sample whose category was renamed or deleted is saved as Uncategorised.
+ */
 export async function loadSamplePayments(db, today) {
+  const ids = new Map();
+  for (const category of await listCategories(db)) {
+    ids.set(`${category.parent_name ?? category.name}/${category.parent_name ? category.name : ""}`, category.id);
+  }
+
   const payments = samplePayments(today);
   await db.withTransactionAsync(async () => {
-    for (const payment of payments) {
-      await addPayment(db, payment);
+    for (const { categoryPath, ...payment } of payments) {
+      const key = categoryPath ? `${categoryPath[0]}/${categoryPath[1] ?? ""}` : null;
+      await addPayment(db, { ...payment, category_id: ids.get(key) ?? null });
     }
   });
   return payments.length;

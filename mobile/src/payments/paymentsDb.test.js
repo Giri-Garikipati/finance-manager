@@ -8,6 +8,7 @@ import {
   deletePayment,
   getPayment,
   listPayments,
+  UNCATEGORISED,
   updatePayment,
 } from "./paymentsDb";
 import { loadSamplePayments, samplePayments } from "./samplePayments";
@@ -27,7 +28,11 @@ const swiggy = {
   currency: "INR",
   payment_date: "2026-11-27",
   note: null,
+  category_id: null,
 };
+
+// What getPayment and listPayments add for a payment with no category.
+const noCategory = { category_name: null, category_type: null, category_parent_name: null };
 
 test("a saved payment comes back exactly as it was saved", async () => {
   const db = await newDatabase();
@@ -35,7 +40,7 @@ test("a saved payment comes back exactly as it was saved", async () => {
   const id = await addPayment(db, swiggy);
 
   const saved = await db.getFirstAsync(
-    "SELECT type, name, amount_minor, currency, payment_date, note FROM payments WHERE id = ?",
+    "SELECT type, name, amount_minor, currency, payment_date, note, category_id FROM payments WHERE id = ?",
     [id]
   );
   expect(saved).toEqual(swiggy);
@@ -158,7 +163,7 @@ test("one payment can be fetched by its id; a missing one gives null", async () 
   const db = await newDatabase();
   const id = await addPayment(db, swiggy);
 
-  expect(await getPayment(db, id)).toEqual({ id, ...swiggy });
+  expect(await getPayment(db, id)).toEqual({ id, ...swiggy, ...noCategory });
   expect(await getPayment(db, id + 100)).toBeNull();
 });
 
@@ -172,7 +177,7 @@ test("changing a payment updates it and its last-changed time, and nothing else"
   const changed = await updatePayment(db, id, { ...swiggy, name: "Zomato order", amount_minor: 31500, note: "Late" });
 
   expect(changed).toBe(true);
-  expect(await getPayment(db, id)).toEqual({ id, ...swiggy, name: "Zomato order", amount_minor: 31500, note: "Late" });
+  expect(await getPayment(db, id)).toEqual({ id, ...swiggy, ...noCategory, name: "Zomato order", amount_minor: 31500, note: "Late" });
   const times = await db.getAllAsync("SELECT id, updated_at FROM payments ORDER BY id");
   expect(times[0].updated_at > "2020-01-01 00:00:00").toBe(true);
   expect(times[1]).toEqual({ id: otherId, updated_at: "2020-01-01 00:00:00" });
@@ -193,4 +198,89 @@ test("deleting a payment removes only that one", async () => {
   expect(await deletePayment(db, id)).toBe(true);
   expect(await names(db, { month: "2026-11" })).toEqual(["Metro card"]);
   expect(await deletePayment(db, id)).toBe(false); // already gone
+});
+// --- Categories on payments ---
+
+async function categoryId(db, name, parentName = null) {
+  const row = parentName
+    ? await db.getFirstAsync(
+        "SELECT c.id FROM categories c JOIN categories p ON p.id = c.parent_id WHERE c.name = ? AND p.name = ?",
+        [name, parentName]
+      )
+    : await db.getFirstAsync("SELECT id FROM categories WHERE name = ? AND parent_id IS NULL", [name]);
+  return row.id;
+}
+
+test("a payment's category is saved, and comes back with its names", async () => {
+  const db = await newDatabase();
+  const delivery = await categoryId(db, "Food delivery", "Food & dining");
+
+  const id = await addPayment(db, { ...swiggy, category_id: delivery });
+
+  expect(await getPayment(db, id)).toMatchObject({
+    category_id: delivery,
+    category_name: "Food delivery",
+    category_type: "expense",
+    category_parent_name: "Food & dining",
+  });
+});
+
+test("a category can be changed, or removed (Uncategorised)", async () => {
+  const db = await newDatabase();
+  const delivery = await categoryId(db, "Food delivery", "Food & dining");
+  const restaurants = await categoryId(db, "Restaurants", "Food & dining");
+  const id = await addPayment(db, { ...swiggy, category_id: delivery });
+
+  await updatePayment(db, id, { ...swiggy, category_id: restaurants });
+  expect((await getPayment(db, id)).category_name).toBe("Restaurants");
+
+  await updatePayment(db, id, { ...swiggy, category_id: null });
+  expect(await getPayment(db, id)).toMatchObject(noCategory);
+});
+
+test("filtering by a main category includes its sub-categories; a sub-category shows only itself", async () => {
+  const db = await newDatabase();
+  const food = await categoryId(db, "Food & dining");
+  const delivery = await categoryId(db, "Food delivery", "Food & dining");
+  await addPayment(db, { ...swiggy, name: "Mess fee", category_id: food });
+  await addPayment(db, { ...swiggy, name: "Swiggy order", category_id: delivery });
+  await addPayment(db, { ...swiggy, name: "Groceries", category_id: await categoryId(db, "Groceries", "Food & dining") });
+  await addPayment(db, { ...swiggy, name: "Metro card", category_id: await categoryId(db, "Metro & bus", "Transport") });
+  await addPayment(db, { ...swiggy, name: "Photocopies" });
+
+  expect(await names(db, { month: "2026-11", categoryId: food })).toEqual(["Groceries", "Swiggy order", "Mess fee"]);
+  expect(await names(db, { month: "2026-11", categoryId: delivery })).toEqual(["Swiggy order"]);
+  expect(await names(db, { month: "2026-11", categoryId: UNCATEGORISED })).toEqual(["Photocopies"]);
+});
+
+test("the category filter works together with the month and the search", async () => {
+  const db = await newDatabase();
+  const delivery = await categoryId(db, "Food delivery", "Food & dining");
+  await addPayment(db, { ...swiggy, name: "Swiggy order", category_id: delivery });
+  await addPayment(db, { ...swiggy, name: "Zomato order", category_id: delivery });
+  await addPayment(db, { ...swiggy, name: "Swiggy Instamart", category_id: await categoryId(db, "Groceries", "Food & dining") });
+  await addPayment(db, { ...swiggy, name: "Swiggy in October", payment_date: "2026-10-30", category_id: delivery });
+
+  expect(await names(db, { month: "2026-11", search: "swiggy", categoryId: delivery })).toEqual(["Swiggy order"]);
+});
+
+test("sample payments get their categories, and one is left Uncategorised", async () => {
+  const db = await newDatabase();
+  await loadSamplePayments(db, TODAY);
+
+  const rows = await listPayments(db, { month: "2026-11" });
+  const swiggyOrder = rows.find((payment) => payment.name === "Swiggy order");
+  expect(swiggyOrder).toMatchObject({ category_parent_name: "Food & dining", category_name: "Food delivery" });
+  const uncategorised = await db.getAllAsync("SELECT DISTINCT name FROM payments WHERE category_id IS NULL");
+  expect(uncategorised).toEqual([{ name: "Photocopies and print-outs" }]);
+});
+
+test("every sample payment's category type matches the payment", async () => {
+  const db = await newDatabase();
+  await loadSamplePayments(db, TODAY);
+
+  const mismatched = await db.getFirstAsync(
+    "SELECT COUNT(*) AS n FROM payments p JOIN categories c ON c.id = p.category_id WHERE c.type <> p.type"
+  );
+  expect(mismatched.n).toBe(0);
 });

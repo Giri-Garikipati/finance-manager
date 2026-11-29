@@ -1,3 +1,5 @@
+import { addStarterCategories } from "../categories/starterCategories";
+
 // Every change ever made to the phone's database, in order.
 //
 // The database remembers the number of the last change it applied (SQLite's "user_version").
@@ -33,5 +35,26 @@ export const MIGRATIONS = [
       );
       CREATE INDEX payments_by_date ON payments (payment_date);
     `,
+  },
+  {
+    version: 2,
+    description: "Categories and sub-categories, and a category on each payment",
+    sql: `
+      CREATE TABLE categories (
+        id         INTEGER PRIMARY KEY AUTOINCREMENT,
+        -- Empty for a main category; for a sub-category, the id of its main category.
+        -- The database refuses to delete a main category that still has sub-categories.
+        parent_id  INTEGER REFERENCES categories (id),
+        name       TEXT    NOT NULL CHECK (length(trim(name)) BETWEEN 1 AND 50),
+        type       TEXT    NOT NULL CHECK (type IN ('income', 'expense'))
+      );
+      CREATE INDEX categories_by_parent ON categories (parent_id);
+
+      -- Existing payments get an empty category: "Uncategorised". If a category is deleted,
+      -- the database empties this field (SET NULL) instead of deleting the payments.
+      ALTER TABLE payments ADD COLUMN category_id INTEGER REFERENCES categories (id) ON DELETE SET NULL;
+      CREATE INDEX payments_by_category ON payments (category_id);
+    `,
+    run: addStarterCategories, // the 17 + 93 starter categories
   },
 ];

@@ -29,7 +29,10 @@ export async function migrate(db, migrations = MIGRATIONS) {
   for (const migration of migrations) {
     if (migration.version <= version) continue; // already applied earlier
     await db.withTransactionAsync(async () => {
-      await db.execAsync(migration.sql);
+      // A change is SQL, and can also have code (`run`) for things easier to write in
+      // JavaScript, like adding the starter categories from a list.
+      if (migration.sql) await db.execAsync(migration.sql);
+      if (migration.run) await migration.run(db);
       await db.execAsync(`PRAGMA user_version = ${migration.version}`);
     });
     version = migration.version;

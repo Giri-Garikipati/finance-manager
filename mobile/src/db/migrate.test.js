@@ -104,3 +104,67 @@ test.each([
 
   await expect(insertPayment(db, taco(changes))).rejects.toThrow();
 });
+
+// --- Change 2: categories ---
+
+test("the starter list has 17 main categories and 93 sub-categories", async () => {
+  const db = await openMemoryDatabase();
+  await migrate(db);
+
+  const main = await db.getFirstAsync("SELECT COUNT(*) AS n FROM categories WHERE parent_id IS NULL");
+  const sub = await db.getFirstAsync("SELECT COUNT(*) AS n FROM categories WHERE parent_id IS NOT NULL");
+  expect([main.n, sub.n]).toEqual([17, 93]);
+});
+
+test("only Income and its sub-categories are for income; every sub-category has its main category's type", async () => {
+  const db = await openMemoryDatabase();
+  await migrate(db);
+
+  const income = await db.getAllAsync("SELECT name FROM categories WHERE type = 'income' AND parent_id IS NULL");
+  expect(income).toEqual([{ name: "Income" }]);
+  const mismatched = await db.getFirstAsync(
+    "SELECT COUNT(*) AS n FROM categories sub JOIN categories main ON main.id = sub.parent_id WHERE sub.type <> main.type"
+  );
+  expect(mismatched.n).toBe(0);
+});
+
+test("upgrading from version 1 keeps every payment, which start Uncategorised", async () => {
+  const db = await openMemoryDatabase();
+  await migrate(db, MIGRATIONS.slice(0, 1)); // a phone still on version 1
+  await insertPayment(db, taco());
+  await insertPayment(db, taco({ name: "Metro card" }));
+
+  const result = await migrate(db);
+
+  expect(result).toEqual({ before: 1, after: LATEST });
+  const payments = await db.getAllAsync("SELECT name, category_id FROM payments ORDER BY id");
+  expect(payments).toEqual([
+    { name: "Taco", category_id: null },
+    { name: "Metro card", category_id: null },
+  ]);
+});
+
+test("a main category with sub-categories can't be deleted, even by mistake in code", async () => {
+  const db = await openMemoryDatabase();
+  await migrate(db);
+
+  await expect(db.runAsync("DELETE FROM categories WHERE name = 'Food & dining'")).rejects.toThrow();
+});
+
+test("deleting a category makes its payments Uncategorised instead of deleting them", async () => {
+  const db = await openMemoryDatabase();
+  await migrate(db);
+  const { id } = await db.getFirstAsync("SELECT id FROM categories WHERE name = 'Street food'");
+  await insertPayment(db, taco({ category_id: id }));
+
+  await db.runAsync("DELETE FROM categories WHERE id = ?", [id]);
+
+  expect(await db.getFirstAsync("SELECT name, category_id FROM payments")).toEqual({ name: "Taco", category_id: null });
+});
+
+test("a payment can't point at a category that doesn't exist", async () => {
+  const db = await openMemoryDatabase();
+  await migrate(db);
+
+  await expect(insertPayment(db, taco({ category_id: 9999 }))).rejects.toThrow();
+});

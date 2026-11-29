@@ -2,10 +2,15 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { formatMoney } from "../money";
 import { colours, space } from "../theme";
 
-/** One payment in the history: name and note on the left, amount on the right. */
+/**
+ * One payment in the history: name on the left with its category (and note, if any)
+ * below it, and the amount on the right.
+ */
 export default function PaymentRow({ payment, onPress }) {
   const income = payment.type === "income";
   const amount = formatMoney(payment.amount_minor, payment.currency);
+  // Just the category's own name here ("Food delivery"), to keep the row short.
+  const details = [payment.category_name ?? "Uncategorised", payment.note].filter(Boolean).join(" · ");
 
   return (
     <Pressable
@@ -19,11 +24,9 @@ export default function PaymentRow({ payment, onPress }) {
         <Text style={styles.name} numberOfLines={1}>
           {payment.name}
         </Text>
-        {payment.note && (
-          <Text style={styles.note} numberOfLines={1}>
-            {payment.note}
-          </Text>
-        )}
+        <Text style={styles.note} numberOfLines={1}>
+          {details}
+        </Text>
       </View>
       <Text style={[styles.amount, income && styles.income]}>
         {income ? "+" : ""}

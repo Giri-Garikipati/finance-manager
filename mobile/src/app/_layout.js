@@ -25,6 +25,7 @@ export default function RootLayout() {
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="payment/[id]" options={{ title: "Change payment", headerBackTitle: "Back" }} />
+        <Stack.Screen name="categories" options={{ title: "Categories", headerBackTitle: "Back" }} />
       </Stack>
     </SQLiteProvider>
   );
