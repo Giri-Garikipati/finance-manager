@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useFocusEffect, useRouter } from "expo-router";
 import AllowanceCard from "../../allowance/AllowanceCard";
-import { allowanceInputs, setKeepAside } from "../../allowance/allowanceDb";
+import { allowanceInputs, setBudget, setKeepAside } from "../../allowance/allowanceDb";
 import BackupReminder from "../../backup/BackupReminder";
 import { reminderFor, snoozeReminder } from "../../backup/reminder";
 import { useSQLiteContext } from "expo-sqlite";
@@ -97,8 +97,11 @@ export default function HomeScreen() {
     }, [db, month, currency, type, changes])
   );
 
-  async function saveKeepAside(amountMinor) {
-    await setKeepAside(db, currency, amountMinor);
+  // "Start from" on the Safe to spend card: a monthly budget (or null for money coming in),
+  // and how much to keep aside (only used without a budget).
+  async function saveStart({ budget, keepAside }) {
+    await setBudget(db, currency, budget);
+    await setKeepAside(db, currency, keepAside);
     setChanges((count) => count + 1);
   }
 
@@ -146,7 +149,7 @@ export default function HomeScreen() {
 
         {/* "Safe to spend today" is about today, so it shows only for this month. */}
         {month === thisMonth && (
-          <AllowanceCard inputs={data.allowance} currency={currency} today={today} onSaveKeepAside={saveKeepAside} />
+          <AllowanceCard inputs={data.allowance} currency={currency} today={today} onSaveStart={saveStart} />
         )}
 
         <View style={styles.card}>

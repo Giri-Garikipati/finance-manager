@@ -43,18 +43,57 @@ export function stillDueThisMonth(recurringList, today, currency, type) {
 }
 
 /**
+ * Where the month's money starts: the monthly budget you set, or, without one, the money
+ * that came in plus the money still coming this month.
+ */
+export function moneyThisMonth({ budget = null, received, stillComing }) {
+  return budget ? budget : received + stillComing;
+}
+
+/**
  * The per-day sum.
- *   left     = received + stillComing - spentBeforeToday - stillDue - keepAside
- *   perDay   = left / daysLeft, rounded down (never promises more than there is); 0 if left <= 0
+ *   left      = money this month - spentBeforeToday - stillDue - keepAside
+ *               (with a budget, nothing is kept aside: the budget is already what you allow)
+ *   perDay    = left / daysLeft, rounded down (never promises more than there is); 0 if left <= 0
  *   leftToday = perDay - spentToday (negative means over today's amount)
  * Worked out from the start of today, so spending today doesn't change today's amount;
  * tomorrow's amount takes it into account.
  */
-export function dailyAllowance({ received, stillComing, spentBeforeToday, stillDue, keepAside, spentToday, daysLeft }) {
-  const left = received + stillComing - spentBeforeToday - stillDue - keepAside;
+export function dailyAllowance(inputs) {
+  const { budget = null, spentBeforeToday, stillDue, keepAside, spentToday, daysLeft } = inputs;
+  const aside = budget ? 0 : keepAside;
+  const left = moneyThisMonth(inputs) - spentBeforeToday - stillDue - aside;
   const perDay = left > 0 ? Math.floor(left / daysLeft) : 0;
   const leftToday = perDay - spentToday;
   return { left, perDay, leftToday };
+}
+
+/**
+ * The month's money in pieces, for the coloured bar on the card:
+ *   start (all of it) = spent (before today) + due (bills still to pay) + aside (kept aside)
+ *                       + today (today's amount) + later (the days after today)
+ * If more is spent or due than the month's money, today and later are 0 and `over` says by
+ * how much.
+ */
+export function monthParts(inputs) {
+  const { left, perDay } = dailyAllowance(inputs);
+  return {
+    start: moneyThisMonth(inputs),
+    spent: inputs.spentBeforeToday,
+    due: inputs.stillDue,
+    aside: inputs.budget ? 0 : inputs.keepAside,
+    today: left > 0 ? perDay : 0,
+    later: left > 0 ? left - perDay : 0,
+    over: left < 0 ? -left : 0,
+  };
+}
+
+/** What was typed as the monthly budget: "12000" -> { amount: 1200000 }. It must be above 0. */
+export function parseBudget(text) {
+  const clean = String(text ?? "").replace(/,/g, "").trim();
+  const amount = clean === "" ? null : toPaise(clean);
+  if (amount === null || amount <= 0) return { error: "Enter your budget for a month, like 12000." };
+  return { amount };
 }
 
 /** What was typed as the keep-aside amount: "3000" -> { amount: 300000 }; "" or "0" -> 0. */

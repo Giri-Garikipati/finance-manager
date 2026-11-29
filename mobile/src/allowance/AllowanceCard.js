@@ -3,23 +3,33 @@ import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import Button from "../components/Button";
-import { dayLabel } from "../dates";
+import Segmented from "../components/Segmented";
+import { dayLabel, monthDays, monthOf } from "../dates";
 import { formatMoney, toAmountText } from "../money";
 import { colours, radius, space } from "../theme";
-import { dailyAllowance, parseKeepAside } from "./allowance";
+import { dailyAllowance, monthParts, parseBudget, parseKeepAside } from "./allowance";
+
+// The colours of the month bar, one per piece of the month's money.
+const PIECES = [
+  { key: "spent", label: "Spent", colour: "#A3ACB9" },
+  { key: "due", label: "Bills due", colour: "#E39B2D" },
+  { key: "aside", label: "Kept aside", colour: "#7C3AED" },
+  { key: "today", label: "Today", colour: "#2E9C84" },
+  { key: "later", label: "Other days", colour: "#A8DACF" },
+];
+const SPENT_TODAY_COLOUR = colours.good; // the part of today's piece already spent
 
 /**
- * "Safe to spend today": how much you can spend per day for the rest of the month, how
- * much of today's amount is left, how it's worked out, and the keep-aside amount.
+ * "Safe to spend today": how much you can spend today, how much of it is left, and (tap
+ * "How it's worked out") the sum behind it, as a coloured bar and four short lines.
+ * "Start from" picks where the month's money comes from: money coming in, or a budget.
  *
  * inputs: from allowanceInputs (allowanceDb.js)
- * onSaveKeepAside(amountMinor): saves a new keep-aside amount
+ * onSaveStart({ budget, keepAside }): saves the budget (null for none) and keep-aside amount
  */
-export default function AllowanceCard({ inputs, currency, today, onSaveKeepAside }) {
+export default function AllowanceCard({ inputs, currency, today, onSaveStart }) {
   const [showHow, setShowHow] = useState(false);
   const [editing, setEditing] = useState(false);
-  const [text, setText] = useState("");
-  const [error, setError] = useState("");
   const money = (amount) => formatMoney(amount, currency);
 
   const { left, perDay, leftToday } = dailyAllowance(inputs);
@@ -27,41 +37,22 @@ export default function AllowanceCard({ inputs, currency, today, onSaveKeepAside
   // How full the "today" bar is: what you've spent of today's amount (full when over).
   const fraction = perDay > 0 ? Math.min(inputs.spentToday / perDay, 1) : inputs.spentToday > 0 ? 1 : 0;
 
-  function startEditing() {
-    setText(inputs.keepAside > 0 ? toAmountText(inputs.keepAside) : "");
-    setError("");
-    setEditing(true);
-  }
-
-  async function saveKeepAside() {
-    const result = parseKeepAside(text);
-    if (result.error) return setError(result.error);
-    await onSaveKeepAside(result.amount);
-    setEditing(false);
-  }
-
-  const days = `${inputs.daysLeft} ${inputs.daysLeft === 1 ? "day" : "days"}`;
-
   return (
     <View style={styles.card}>
       <Text style={styles.label}>Safe to spend today</Text>
       <Text style={styles.big}>{money(perDay)}</Text>
-      {left > 0 ? (
-        <Text style={styles.body}>
-          {money(left)} for the rest of the month, over {days} counting today.
-        </Text>
-      ) : (
+      {left <= 0 && (
         <Text style={[styles.body, styles.bad]}>
-          Nothing is left for the rest of this month after bills
-          {inputs.keepAside > 0 ? " and what you keep aside" : ""}
-          {left < 0 ? `: you’re ${money(-left)} short.` : "."}
+          Nothing is left for the rest of this month{left < 0 ? `: you’re ${money(-left)} over.` : "."}
         </Text>
       )}
 
-      <Text style={[styles.today, over && styles.bad]}>
-        Spent today {money(inputs.spentToday)} ·{" "}
-        {over ? `${money(-leftToday)} over today’s amount` : `${money(leftToday)} left for today`}
-      </Text>
+      <View style={styles.todayRow}>
+        <Text style={styles.today}>Spent today {money(inputs.spentToday)}</Text>
+        <Text style={[styles.today, over ? styles.bad : styles.good]}>
+          {over ? `${money(-leftToday)} over` : `${money(leftToday)} left`}
+        </Text>
+      </View>
       <Progress fraction={fraction} over={over} />
 
       <Pressable
@@ -70,65 +61,210 @@ export default function AllowanceCard({ inputs, currency, today, onSaveKeepAside
         accessibilityRole="button"
         aria-expanded={showHow}
       >
-        <Text style={styles.toggleText}>How it’s worked out</Text>
+        <Text style={styles.link}>How it’s worked out</Text>
         <Ionicons name={showHow ? "chevron-up" : "chevron-down"} size={16} color={colours.accent} />
       </Pressable>
 
-      {showHow && (
-        <Animated.View entering={FadeIn.duration(200)} style={styles.how}>
-          <Line label="Came in this month" amount={money(inputs.received)} />
-          <Line label="+ Still coming this month" amount={money(inputs.stillComing)} />
-          {inputs.upcomingIncome.map((item) => (
-            <Line key={item.name} label={`${item.name} · ${datesText(item.dates, today)}`} small />
-          ))}
-          <Line label="− Spent before today" amount={money(inputs.spentBeforeToday)} />
-          <Line label="− Still to pay this month" amount={money(inputs.stillDue)} />
-          {inputs.upcomingBills.map((item) => (
-            <Line key={item.name} label={`${item.name} · ${datesText(item.dates, today)}`} small />
-          ))}
-          <Line label="− Kept aside" amount={money(inputs.keepAside)} />
-          <View style={styles.rule} />
-          <Line label="= Left for the rest of the month" amount={money(left)} strong />
-          <Line label={`÷ ${days} left, counting today`} amount={`${money(perDay)} a day`} strong />
-          <Text style={styles.hint}>
-            Rounded down, so it never promises more than you have. It’s worked out from the start of today, so
-            spending less today leaves a little more for each day after.
-          </Text>
-        </Animated.View>
-      )}
+      {showHow && <HowItsWorkedOut inputs={inputs} today={today} money={money} />}
 
       {editing ? (
-        <View style={styles.edit}>
-          <Text style={styles.label}>Keep aside this month</Text>
-          <TextInput
-            style={styles.input}
-            value={text}
-            onChangeText={(value) => {
-              setText(value);
-              setError("");
-            }}
-            placeholder="0"
-            placeholderTextColor={colours.placeholder}
-            keyboardType="decimal-pad"
-            autoFocus
-            onSubmitEditing={saveKeepAside}
-            accessibilityLabel="Amount to keep aside this month"
-          />
-          {error !== "" && <Text style={[styles.hint, styles.bad]}>{error}</Text>}
-          <View style={styles.row}>
-            <Button label="Save" onPress={saveKeepAside} />
-            <Button label="Cancel" outline onPress={() => setEditing(false)} />
-          </View>
-        </View>
+        <StartEditor
+          inputs={inputs}
+          onCancel={() => setEditing(false)}
+          onSave={async (choice) => {
+            await onSaveStart(choice);
+            setEditing(false);
+          }}
+        />
       ) : (
-        <Pressable style={styles.keep} onPress={startEditing} accessibilityRole="button">
-          <Ionicons name="lock-closed-outline" size={16} color={colours.muted} />
-          <Text style={styles.keepText}>Keep aside this month: {money(inputs.keepAside)}</Text>
-          <Text style={styles.toggleText}>Change</Text>
+        <Pressable style={styles.start} onPress={() => setEditing(true)} accessibilityRole="button">
+          <Ionicons name="options-outline" size={16} color={colours.muted} />
+          <Text style={styles.startText}>{startText(inputs, money)}</Text>
+          <Text style={styles.link}>Change</Text>
         </Pressable>
       )}
     </View>
   );
+}
+
+/** The coloured bar and the four lines: money − spent or due = left ÷ days = each day. */
+function HowItsWorkedOut({ inputs, today, money }) {
+  const parts = monthParts(inputs);
+  const { left, perDay } = dailyAllowance(inputs);
+  const plain = (amount) => short(money(amount));
+  const used = parts.spent + parts.due + parts.aside;
+
+  // "₹2,000 came in + ₹15,000 still coming (Pocket money, 30 Nov)"
+  const moneyDetail = inputs.budget
+    ? "The budget you set for each month"
+    : joinParts([
+        `${plain(inputs.received)} came in`,
+        inputs.stillComing > 0 && `${plain(inputs.stillComing)} still coming${namesText(inputs.upcomingIncome, today)}`,
+      ]);
+  // "₹6,065.10 spent + ₹130 bills due (Google One, 30 Nov)"
+  const usedDetail = joinParts([
+    `${plain(parts.spent)} spent before today`,
+    parts.due > 0 && `${plain(parts.due)} bills due${namesText(inputs.upcomingBills, today)}`,
+    parts.aside > 0 && `${plain(parts.aside)} kept aside`,
+  ]);
+
+  return (
+    <Animated.View entering={FadeIn.duration(200)} style={styles.how}>
+      <MonthBar parts={parts} spentToday={inputs.spentToday} />
+
+      <SumLine sign="" title="Your money this month" detail={moneyDetail} amount={money(parts.start)} />
+      <SumLine sign="−" title="Already spent or due" detail={usedDetail} amount={money(used)} />
+      {left >= 0 ? (
+        <SumLine sign="=" title={`Left for ${daysText(inputs.daysLeft)}`} detail={dayRange(inputs.daysLeft, today)} amount={money(left)} />
+      ) : (
+        <SumLine sign="=" title="Over by" detail="More is spent or due than your money this month" amount={money(-left)} tone="bad" />
+      )}
+      {left > 0 && (
+        <SumLine
+          sign="÷"
+          title="Each day gets"
+          detail={inputs.daysLeft > 1 ? `${plain(left)} ÷ ${inputs.daysLeft}, rounded down` : "Everything left is for today"}
+          amount={money(perDay)}
+          tone="good"
+        />
+      )}
+
+      {parts.start === 0 && used === 0 && (
+        <Text style={styles.hint}>Set a monthly budget below, or add your income, to see your daily amount.</Text>
+      )}
+      {left > 0 && inputs.daysLeft > 1 && (
+        <Text style={styles.hint}>Spend less today and each day after gets a little more.</Text>
+      )}
+    </Animated.View>
+  );
+}
+
+/**
+ * The month's money as one bar: spent, bills due, kept aside, today, other days. Inside
+ * today's piece, the darker part is what you've already spent today.
+ */
+function MonthBar({ parts, spentToday }) {
+  const shown = PIECES.filter((piece) => parts[piece.key] > 0);
+  if (shown.length === 0) return null;
+  const spentShare = parts.today > 0 ? Math.min(spentToday / parts.today, 1) : 0;
+  return (
+    <View style={styles.barArea}>
+      <View style={styles.bar}>
+        {shown.map((piece) => (
+          <View key={piece.key} style={[styles.piece, { flex: parts[piece.key], backgroundColor: piece.colour }]}>
+            {piece.key === "today" && spentShare > 0 && (
+              <View style={[styles.spentToday, { width: `${spentShare * 100}%` }]} />
+            )}
+          </View>
+        ))}
+      </View>
+      <View style={styles.legend}>
+        {shown.map((piece) => (
+          <View key={piece.key} style={styles.legendItem}>
+            <View style={[styles.swatch, { backgroundColor: piece.colour }]} />
+            <Text style={styles.legendText}>{piece.label}</Text>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/** One line of the sum: a sign (− = ÷), a title with a short "made of" line, an amount. */
+function SumLine({ sign, title, detail, amount, tone }) {
+  const toneStyle = tone === "good" ? styles.good : tone === "bad" ? styles.bad : null;
+  return (
+    <View style={styles.sumLine}>
+      <Text style={[styles.sign, toneStyle]}>{sign}</Text>
+      <View style={styles.sumText}>
+        <Text style={[styles.sumTitle, toneStyle]}>{title}</Text>
+        <Text style={styles.sumDetail}>{detail}</Text>
+      </View>
+      <Text style={[styles.sumAmount, toneStyle]}>{amount}</Text>
+    </View>
+  );
+}
+
+/** Choosing where the month's money starts: money coming in (plus keep-aside) or a budget. */
+function StartEditor({ inputs, onSave, onCancel }) {
+  const [mode, setMode] = useState(inputs.budget ? "budget" : "income");
+  const [budgetText, setBudgetText] = useState(inputs.budget ? toAmountText(inputs.budget) : "");
+  const [keepText, setKeepText] = useState(inputs.keepAside > 0 ? toAmountText(inputs.keepAside) : "");
+  const [error, setError] = useState("");
+
+  async function save() {
+    if (mode === "budget") {
+      const result = parseBudget(budgetText);
+      if (result.error) return setError(result.error);
+      await onSave({ budget: result.amount, keepAside: inputs.keepAside });
+    } else {
+      const result = parseKeepAside(keepText);
+      if (result.error) return setError(result.error);
+      await onSave({ budget: null, keepAside: result.amount });
+    }
+  }
+
+  const budgetMode = mode === "budget";
+  return (
+    <View style={styles.edit}>
+      <Text style={styles.label}>Start each month from</Text>
+      <Segmented
+        options={[
+          { value: "income", label: "Money coming in", colour: colours.accent },
+          { value: "budget", label: "A budget I set", colour: colours.accent },
+        ]}
+        value={mode}
+        onChange={(value) => {
+          setMode(value);
+          setError("");
+        }}
+      />
+      <Text style={styles.label}>{budgetMode ? "Your budget for a month" : "Keep aside each month (optional)"}</Text>
+      <TextInput
+        key={mode}
+        style={styles.input}
+        value={budgetMode ? budgetText : keepText}
+        onChangeText={(value) => {
+          (budgetMode ? setBudgetText : setKeepText)(value);
+          setError("");
+        }}
+        placeholder={budgetMode ? "e.g. 12000" : "0"}
+        placeholderTextColor={colours.placeholder}
+        keyboardType="decimal-pad"
+        autoFocus
+        onSubmitEditing={save}
+        accessibilityLabel={budgetMode ? "Your budget for a month" : "Amount to keep aside each month"}
+      />
+      <Text style={styles.hint}>
+        {budgetMode
+          ? "Everything you spend this month counts against it. Income doesn’t change it."
+          : "Money that came in or is still coming this month, minus what you keep aside."}
+      </Text>
+      {error !== "" && <Text style={[styles.hint, styles.bad]}>{error}</Text>}
+      <View style={styles.row}>
+        <Button label="Save" onPress={save} />
+        <Button label="Cancel" outline onPress={onCancel} />
+      </View>
+    </View>
+  );
+}
+
+// --- Words ---
+
+/** "₹2,000.00" -> "₹2,000": whole amounts read faster without ".00". */
+function short(text) {
+  return text.replace(/\.00$/, "");
+}
+
+/** Joins the pieces that exist with " + ". */
+function joinParts(parts) {
+  return parts.filter(Boolean).join(" + ");
+}
+
+/** " (Pocket money, 30 Nov)" for the recurring items behind an amount, or "". */
+function namesText(items, today) {
+  if (items.length === 0) return "";
+  return ` (${items.map((item) => `${item.name}, ${datesText(item.dates, today)}`).join("; ")})`;
 }
 
 /** "30 Nov", or "21 Nov, 28 Nov" for a weekly payment. */
@@ -136,16 +272,23 @@ function datesText(dates, today) {
   return dates.map((date) => dayLabel(date, today).replace(/^[A-Za-z]+, /, "")).join(", ");
 }
 
-/** One line of the breakdown: words on the left, an amount on the right. */
-function Line({ label, amount, small = false, strong = false }) {
-  return (
-    <View style={styles.line}>
-      <Text style={[styles.lineLabel, small && styles.lineSmall, strong && styles.lineStrong]} numberOfLines={2}>
-        {label}
-      </Text>
-      {amount && <Text style={[styles.lineAmount, strong && styles.lineStrong]}>{amount}</Text>}
-    </View>
-  );
+function daysText(count) {
+  return `${count} ${count === 1 ? "day" : "days"}`;
+}
+
+/** "today and tomorrow", "today to 30 Nov", or "today, the last day of the month". */
+function dayRange(daysLeft, today) {
+  if (daysLeft === 1) return "Today, the last day of the month";
+  if (daysLeft === 2) return "Today and tomorrow";
+  const lastDay = monthDays(monthOf(today)).last;
+  return `Today to ${dayLabel(lastDay, today).replace(/^[A-Za-z]+, /, "")}`;
+}
+
+/** The "Start from" line under the card. */
+function startText(inputs, money) {
+  if (inputs.budget) return `Start from: your budget of ${short(money(inputs.budget))} a month`;
+  if (inputs.keepAside > 0) return `Start from: money coming in, keeping ${short(money(inputs.keepAside))} aside`;
+  return "Start from: money coming in";
 }
 
 /** The bar under "Spent today", growing smoothly to how much of today's amount is spent. */
@@ -175,24 +318,34 @@ const styles = StyleSheet.create({
   label: { fontSize: 13, fontWeight: "600", color: colours.muted },
   big: { fontSize: 34, fontWeight: "700", color: colours.good, fontVariant: ["tabular-nums"] },
   body: { fontSize: 15, lineHeight: 22, color: colours.muted },
+  good: { color: colours.good },
   bad: { color: colours.bad },
-  today: { fontSize: 15, fontWeight: "600", color: colours.ink, paddingTop: space.xs },
+  todayRow: { flexDirection: "row", justifyContent: "space-between", gap: space.sm, paddingTop: space.xs },
+  today: { fontSize: 15, fontWeight: "600", color: colours.ink, fontVariant: ["tabular-nums"] },
   track: { height: 10, borderRadius: radius, backgroundColor: colours.ground, overflow: "hidden" },
   fill: { height: 10, borderRadius: radius, backgroundColor: colours.good },
   fillOver: { backgroundColor: colours.bad },
   toggle: { flexDirection: "row", alignItems: "center", gap: space.xs, paddingTop: space.xs },
-  toggleText: { fontSize: 14, fontWeight: "600", color: colours.accent },
-  how: { gap: space.xs, paddingTop: space.xs },
-  line: { flexDirection: "row", gap: space.sm },
-  lineLabel: { flex: 1, minWidth: 0, fontSize: 14, color: colours.ink },
-  lineSmall: { fontSize: 13, color: colours.muted, paddingLeft: space.md },
-  lineStrong: { fontWeight: "700" },
-  lineAmount: { fontSize: 14, color: colours.ink, fontVariant: ["tabular-nums"] },
-  rule: { height: 1, backgroundColor: colours.line, marginVertical: space.xs },
+  link: { fontSize: 14, fontWeight: "600", color: colours.accent },
+  how: { gap: space.md, paddingTop: space.sm, borderTopWidth: 1, borderTopColor: colours.line },
+  barArea: { gap: space.sm },
+  bar: { flexDirection: "row", height: 20, borderRadius: 6, overflow: "hidden", gap: 2 },
+  piece: { minWidth: 4, overflow: "hidden" },
+  spentToday: { position: "absolute", top: 0, bottom: 0, left: 0, backgroundColor: SPENT_TODAY_COLOUR },
+  legend: { flexDirection: "row", flexWrap: "wrap", columnGap: space.md, rowGap: space.xs },
+  legendItem: { flexDirection: "row", alignItems: "center", gap: space.xs },
+  swatch: { width: 10, height: 10, borderRadius: 3 },
+  legendText: { fontSize: 12, color: colours.muted },
+  sumLine: { flexDirection: "row", alignItems: "flex-start", gap: space.sm },
+  sign: { width: 16, fontSize: 18, fontWeight: "700", color: colours.ink, lineHeight: 22 },
+  sumText: { flex: 1, minWidth: 0 },
+  sumTitle: { fontSize: 15, fontWeight: "700", color: colours.ink, lineHeight: 22 },
+  sumDetail: { fontSize: 13, lineHeight: 18, color: colours.muted },
+  sumAmount: { fontSize: 15, fontWeight: "700", color: colours.ink, lineHeight: 22, fontVariant: ["tabular-nums"] },
   hint: { fontSize: 13, lineHeight: 18, color: colours.muted },
-  keep: { flexDirection: "row", alignItems: "center", gap: space.sm, paddingTop: space.sm },
-  keepText: { flex: 1, fontSize: 14, color: colours.muted },
-  edit: { gap: space.sm, paddingTop: space.sm },
+  start: { flexDirection: "row", alignItems: "center", gap: space.sm, paddingTop: space.sm },
+  startText: { flex: 1, minWidth: 0, fontSize: 14, color: colours.muted },
+  edit: { gap: space.sm, paddingTop: space.sm, borderTopWidth: 1, borderTopColor: colours.line },
   input: {
     fontSize: 18,
     color: colours.ink,

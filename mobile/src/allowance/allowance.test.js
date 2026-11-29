@@ -3,8 +3,17 @@ import { openMemoryDatabase } from "../db/memoryDatabase";
 import { migrate } from "../db/migrate";
 import { addPayment } from "../payments/paymentsDb";
 import { addRecurring, cancelRecurring, pauseRecurring } from "../recurring/recurringDb";
-import { dailyAllowance, daysLeftInMonth, dueDatesUntil, parseKeepAside, stillDueThisMonth } from "./allowance";
-import { allowanceInputs, getKeepAside, setKeepAside } from "./allowanceDb";
+import {
+  dailyAllowance,
+  daysLeftInMonth,
+  dueDatesUntil,
+  monthParts,
+  moneyThisMonth,
+  parseBudget,
+  parseKeepAside,
+  stillDueThisMonth,
+} from "./allowance";
+import { allowanceInputs, getBudget, getKeepAside, setBudget, setKeepAside } from "./allowanceDb";
 
 const TODAY = "2026-11-20";
 
@@ -155,6 +164,7 @@ test("the month's payments are split into before today, today and later", async 
   await setKeepAside(db, "INR", 300000);
 
   expect(await allowanceInputs(db, TODAY, "INR")).toEqual({
+    budget: null, // none set: the month starts from money coming in
     received: 1500000,
     stillComing: 200000,
     spentBeforeToday: 450000,
@@ -200,4 +210,62 @@ test("spending more today doesn't change today's amount, only what's left of it"
 
   expect(after.perDay).toBe(before.perDay);
   expect(after.leftToday).toBe(before.leftToday - 50000);
+});
+// --- A monthly budget you set ---
+
+test("without a budget, the month's money is what came in plus what's still coming", () => {
+  expect(moneyThisMonth({ ...inputs, stillComing: 150000 })).toBe(2150000);
+});
+
+test("with a budget, the month's money is the budget, whatever comes in", () => {
+  expect(moneyThisMonth({ ...inputs, budget: 1200000 })).toBe(1200000);
+  expect(moneyThisMonth({ ...inputs, budget: 1200000, received: 0, stillComing: 9900000 })).toBe(1200000);
+});
+
+test("with a budget, nothing is kept aside: the budget is already what you allow yourself", () => {
+  // 12,000 - 8,000 spent - 199 due = 3,801 left (keep-aside 3,000 is ignored); / 11 days
+  expect(dailyAllowance({ ...inputs, budget: 1200000 })).toEqual({ left: 380100, perDay: 34554, leftToday: 4554 });
+});
+
+test("the bar's pieces add up to the month's money", () => {
+  const parts = monthParts(inputs);
+  expect(parts).toEqual({ start: 2000000, spent: 800000, due: 19900, aside: 300000, today: 80009, later: 800091, over: 0 });
+  expect(parts.spent + parts.due + parts.aside + parts.today + parts.later).toBe(parts.start);
+});
+
+test("when more is spent or due than the month's money, nothing is left for the days and 'over' says how much", () => {
+  const parts = monthParts({ ...inputs, budget: 700000 });
+  // 7,000 budget - 8,000 spent - 199 due = 1,199 over
+  expect(parts).toMatchObject({ start: 700000, today: 0, later: 0, over: 119900 });
+});
+
+test("on the last day, today's piece is everything left and there are no other days", () => {
+  expect(monthParts({ ...inputs, daysLeft: 1 })).toMatchObject({ today: 880100, later: 0 });
+});
+
+test.each([
+  ["12000", 1200000],
+  ["12,000", 1200000],
+  ["8500.50", 850050],
+])("budget %j is accepted", (text, amount) => {
+  expect(parseBudget(text)).toEqual({ amount });
+});
+
+test.each(["", "0", "abc", "-500", "12.345"])("budget %j is refused: it must be an amount above 0", (text) => {
+  expect(parseBudget(text).error).toEqual(expect.any(String));
+});
+
+test("the budget is saved per currency, replaced when saved again, and can be removed", async () => {
+  const db = await newDatabase();
+  expect(await getBudget(db, "INR")).toBeNull();
+
+  await setBudget(db, "INR", 1200000);
+  await setBudget(db, "INR", 1500000);
+  await setBudget(db, "EUR", 80000);
+  expect(await getBudget(db, "INR")).toBe(1500000);
+  expect(await getBudget(db, "EUR")).toBe(80000);
+
+  await setBudget(db, "INR", null); // back to money coming in
+  expect(await getBudget(db, "INR")).toBeNull();
+  expect((await allowanceInputs(db, TODAY, "EUR")).budget).toBe(80000);
 });

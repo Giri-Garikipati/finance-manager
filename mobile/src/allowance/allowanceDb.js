@@ -22,6 +22,29 @@ export async function setKeepAside(db, currency, amountMinor) {
   );
 }
 
+function budgetKey(currency) {
+  return `monthly_budget:${currency}`; // one budget per currency
+}
+
+/** The monthly budget you set, in paise, or null if you haven't set one (then income counts). */
+export async function getBudget(db, currency) {
+  const row = await db.getFirstAsync("SELECT value FROM settings WHERE key = ?", [budgetKey(currency)]);
+  return row ? Number(row.value) : null;
+}
+
+/** Saves the monthly budget (in paise), or removes it with null, going back to income. */
+export async function setBudget(db, currency, amountMinor) {
+  if (amountMinor === null) {
+    await db.runAsync("DELETE FROM settings WHERE key = ?", [budgetKey(currency)]);
+    return;
+  }
+  await db.runAsync(
+    `INSERT INTO settings (key, value) VALUES (?, ?)
+     ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
+    [budgetKey(currency), String(amountMinor)]
+  );
+}
+
 /**
  * Everything dailyAllowance needs for `today`'s month in one currency, plus the upcoming
  * recurring payments by name, for the "How it's worked out" list.
@@ -50,6 +73,7 @@ export async function allowanceInputs(db, today, currency) {
   const incomeDue = stillDueThisMonth(recurring, today, currency, "income");
 
   return {
+    budget: await getBudget(db, currency),
     received: income.before_today + income.today,
     stillComing: income.later + incomeDue.total,
     spentBeforeToday: spending.before_today,
