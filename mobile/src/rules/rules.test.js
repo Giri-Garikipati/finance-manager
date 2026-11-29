@@ -222,3 +222,8 @@ test("sorting again changes nothing", async () => {
   await sortUncategorised(db);
   expect(await sortUncategorised(db)).toEqual({ categorised: 0, methods: 0 });
 });
+
+test("no word appears twice in the starter rules", () => {
+  const words = STARTER_RULES.map(([keyword]) => cleanKeyword(keyword));
+  expect(new Set(words).size).toBe(words.length);
+});
