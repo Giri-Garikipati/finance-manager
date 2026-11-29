@@ -12,6 +12,7 @@ export const LATEST_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
 export const BACKUP_TABLES = [
   { name: "categories", order: "parent_id IS NOT NULL, id" },
   { name: "payment_methods", order: "id" },
+  { name: "sorting_rules", order: "id" },
   { name: "tags", order: "id" },
   { name: "recurring_payments", order: "id" },
   { name: "payments", order: "id" },

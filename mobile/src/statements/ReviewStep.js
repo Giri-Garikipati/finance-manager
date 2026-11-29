@@ -1,22 +1,27 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
+import { categoryLabel } from "../categories/tree";
 import Button from "../components/Button";
-import { dayLabel, todayKey } from "../dates";
+import { dayLabel, timeLabel, todayKey } from "../dates";
 import { formatMoney } from "../money";
 import { radius, space, useColours, useStyles } from "../theme";
 
 /**
- * Checking the statement before anything is saved: every new row with a tick box, the rows
- * that look like payments already on the phone (not ticked), how many were imported
- * before (skipped), and the rows that couldn't be read. Nothing is saved until Import.
+ * Checking the statement before anything is saved: every new row with a tick box and what
+ * the sorting rules made of it (name, category, method), the rows that look like payments
+ * already on the phone (not ticked), how many were imported before (skipped), and the rows
+ * that couldn't be read. Nothing is saved until Import.
  *
- * sorted: { fresh, maybe, already, problems } (sortForReview + readPayments' problems)
+ * sorted: { fresh, maybe, already, problems }; fresh and maybe rows carry
+ *         name, description, category ({ id, name, parent_name } or null), methodName
  * ticked: the fingerprints (keys) of the ticked rows; onToggle(key)
+ * onPickCategory(row): change a row's category
  */
-export default function ReviewStep({ fileName, sorted, ticked, currency, busy, onToggle, onImport, onChangeColumns }) {
+export default function ReviewStep({ fileName, sorted, ticked, currency, busy, onToggle, onPickCategory, onImport, onChangeColumns }) {
   const styles = useStyles(makeStyles);
   const rows = [...sorted.fresh, ...sorted.maybe].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.line - b.line));
   const count = rows.filter((row) => ticked.has(row.key)).length;
+  const withCategory = rows.filter((row) => row.category).length;
   const today = todayKey();
 
   return (
@@ -29,6 +34,12 @@ export default function ReviewStep({ fileName, sorted, ticked, currency, busy, o
           <View style={styles.summary}>
             <Text style={styles.fileName} numberOfLines={1}>{fileName}</Text>
             <Count icon="checkmark-circle-outline" tone="good" text={`${sorted.fresh.length} new`} />
+            {rows.length > 0 && (
+              <Count
+                icon="folder-open-outline"
+                text={`${withCategory} sorted by your rules${rows.length > withCategory ? `, ${rows.length - withCategory} with no category yet (tap to pick)` : ""}`}
+              />
+            )}
             {sorted.maybe.length > 0 && (
               <Count icon="help-circle-outline" tone="bad" text={`${sorted.maybe.length} may already be on your phone (not ticked)`} />
             )}
@@ -44,7 +55,14 @@ export default function ReviewStep({ fileName, sorted, ticked, currency, busy, o
           </View>
         }
         renderItem={({ item }) => (
-          <Row row={item} ticked={ticked.has(item.key)} today={today} currency={currency} onToggle={() => onToggle(item.key)} />
+          <Row
+            row={item}
+            ticked={ticked.has(item.key)}
+            today={today}
+            currency={currency}
+            onToggle={() => onToggle(item.key)}
+            onPickCategory={() => onPickCategory(item)}
+          />
         )}
         ListEmptyComponent={<Text style={styles.empty}>Nothing new to import from this file.</Text>}
         ListFooterComponent={
@@ -86,11 +104,15 @@ function Count({ icon, text, tone }) {
   );
 }
 
-/** One statement row: tick box, date, name, amount; and what it may match on the phone. */
-function Row({ row, ticked, today, currency, onToggle }) {
+/**
+ * One statement row: tick box, name, the bank's text (when the name came from a rule),
+ * date, time and method, the category (tap to change), and what it may match on the phone.
+ */
+function Row({ row, ticked, today, currency, onToggle, onPickCategory }) {
   const colours = useColours();
   const styles = useStyles(makeStyles);
   const income = row.type === "income";
+  const when = [dayLabel(row.date, today), row.time && timeLabel(row.time), row.methodName].filter(Boolean).join(" · ");
   return (
     <Pressable
       onPress={onToggle}
@@ -101,7 +123,23 @@ function Row({ row, ticked, today, currency, onToggle }) {
       <Ionicons name={ticked ? "checkbox" : "square-outline"} size={22} color={ticked ? colours.accent : colours.muted} />
       <View style={styles.rowText}>
         <Text style={styles.rowName} numberOfLines={2}>{row.name}</Text>
-        <Text style={styles.rowDate}>{dayLabel(row.date, today)}</Text>
+        {row.name !== row.description && (
+          <Text style={styles.rowBank} numberOfLines={1}>{row.description}</Text>
+        )}
+        <Text style={styles.rowDate}>{when}</Text>
+        <Pressable
+          onPress={onPickCategory}
+          accessibilityRole="button"
+          accessibilityLabel={`Category: ${row.category ? categoryLabel(row.category) : "none yet"}. Change`}
+          style={({ pressed }) => [styles.category, !row.category && styles.noCategory, pressed && styles.pressed]}
+        >
+          <Ionicons name="folder-open-outline" size={14} color={row.category ? colours.accent : colours.bad} />
+          <Text style={[styles.categoryText, !row.category && styles.noCategoryText]} numberOfLines={1}>
+            {/* Just the category's own name ("Cafes & coffee"), like the payment history. */}
+            {row.category ? row.category.name : "No category yet"}
+          </Text>
+          <Ionicons name="chevron-down" size={14} color={row.category ? colours.accent : colours.bad} />
+        </Pressable>
         {row.match && (
           <Text style={styles.rowMatch}>
             Maybe already added: “{row.match.name}”, {dayLabel(row.match.date, today)}
@@ -137,10 +175,26 @@ const makeStyles = (colours) => StyleSheet.create({
     borderRadius: radius,
     padding: space.md,
   },
-  pressed: { backgroundColor: colours.ground },
-  rowText: { flex: 1, minWidth: 0, gap: 2 },
+  pressed: { opacity: 0.7 },
+  rowText: { flex: 1, minWidth: 0, gap: 3 },
   rowName: { fontSize: 15, fontWeight: "600", color: colours.ink },
+  rowBank: { fontSize: 12, color: colours.muted },
   rowDate: { fontSize: 13, color: colours.muted },
+  category: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    gap: space.xs,
+    maxWidth: "100%",
+    backgroundColor: colours.accentSoft,
+    borderRadius: 999,
+    paddingHorizontal: space.sm,
+    paddingVertical: 3,
+    marginTop: 2,
+  },
+  noCategory: { backgroundColor: colours.warnSoft },
+  categoryText: { flexShrink: 1, fontSize: 13, fontWeight: "600", color: colours.accent },
+  noCategoryText: { color: colours.bad },
   rowMatch: { fontSize: 13, color: colours.bad },
   amount: { fontSize: 15, fontWeight: "700", color: colours.ink, fontVariant: ["tabular-nums"] },
   good: { color: colours.good },

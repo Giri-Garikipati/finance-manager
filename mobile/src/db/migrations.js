@@ -1,5 +1,6 @@
 import { addStarterCategories } from "../categories/starterCategories";
 import { addStarterMethods } from "../methods/starterMethods";
+import { addStarterRules } from "../rules/starterRules";
 
 // Every change ever made to the phone's database, in order.
 //
@@ -168,5 +169,22 @@ export const MIGRATIONS = [
       ALTER TABLE payments ADD COLUMN payment_time TEXT
         CHECK (payment_time IS NULL OR (length(payment_time) = 5 AND time(payment_time) IS payment_time || ':00'));
     `,
+  },
+  {
+    version: 9,
+    description: "Sorting rules for imported payments",
+    sql: `
+      -- "If a payment's description contains this word, give it this category, payment method
+      -- and name." The word is unique, ignoring capital letters. If its category or method is
+      -- deleted, the rule just forgets it (SET NULL).
+      CREATE TABLE sorting_rules (
+        id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+        keyword            TEXT    NOT NULL UNIQUE COLLATE NOCASE CHECK (length(trim(keyword)) BETWEEN 2 AND 40),
+        category_id        INTEGER REFERENCES categories (id) ON DELETE SET NULL,
+        payment_method_id  INTEGER REFERENCES payment_methods (id) ON DELETE SET NULL,
+        label              TEXT    CHECK (label IS NULL OR length(trim(label)) BETWEEN 1 AND 100)
+      );
+    `,
+    run: addStarterRules, // about 60 common Indian names (Swiggy, Uber, UPI...)
   },
 ];

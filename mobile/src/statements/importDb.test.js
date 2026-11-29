@@ -148,3 +148,26 @@ test("a statement row's time is saved with the payment", async () => {
   await saveImported(db, paymentsOf("Date,Narration,Withdrawal,Deposit\n29/11/2026 10:32:11,UPI-CHAI,60.00,"), "INR");
   expect((await db.getFirstAsync("SELECT payment_time FROM payments")).payment_time).toBe("10:32");
 });
+
+test("with the sorting rules, an imported payment gets its category, method and a clean name", async () => {
+  const db = await newDatabase();
+  const { applyRules } = require("../rules/rules");
+  const { listRules } = require("../rules/rulesDb");
+  const rules = await listRules(db);
+  const sorted = paymentsOf(STATEMENT).map((payment) => applyRules(payment, rules));
+
+  await saveImported(db, sorted, "INR");
+
+  const netflix = await db.getFirstAsync(
+    `SELECT p.name, p.note, c.name AS category, m.name AS method FROM payments p
+     LEFT JOIN categories c ON c.id = p.category_id LEFT JOIN payment_methods m ON m.id = p.payment_method_id
+     WHERE p.name = 'Netflix'`
+  );
+  expect(netflix).toEqual({ name: "Netflix", note: "NETFLIX", category: "Video streaming", method: null });
+  const swiggy = await db.getFirstAsync(
+    `SELECT p.name, p.note, c.name AS category, m.name AS method FROM payments p
+     LEFT JOIN categories c ON c.id = p.category_id LEFT JOIN payment_methods m ON m.id = p.payment_method_id
+     WHERE p.name = 'Swiggy'`
+  );
+  expect(swiggy).toEqual({ name: "Swiggy", note: "UPI-SWIGGY", category: "Food delivery", method: "UPI" });
+});

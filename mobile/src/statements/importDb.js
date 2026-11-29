@@ -86,15 +86,18 @@ export async function sortForReview(db, payments, currency) {
  * Saves the ticked payments, all or nothing (one transaction). A payment whose fingerprint
  * is already on the phone is skipped by the database (ON CONFLICT ... DO NOTHING), so
  * tapping Import twice can't double anything. Returns how many were added.
- * A description longer than a name can be is kept whole in the note.
+ * Each payment's category, method, name and note come from the sorting rules (applyRules)
+ * and your choices on the review screen; without them, it's saved Uncategorised with the
+ * bank's description as its name (kept whole in the note when it's too long for a name).
  */
 export async function saveImported(db, payments, currency) {
   let added = 0;
   await db.withTransactionAsync(async () => {
     for (const payment of payments) {
       const result = await db.runAsync(
-        `INSERT INTO payments (type, name, amount_minor, currency, payment_date, payment_time, note, import_key)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO payments (type, name, amount_minor, currency, payment_date, payment_time, note,
+                               category_id, payment_method_id, import_key)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (import_key) DO NOTHING`,
         [
           payment.type,
@@ -103,7 +106,13 @@ export async function saveImported(db, payments, currency) {
           currency,
           payment.date,
           payment.time ?? null,
-          payment.description.length > NAME_MAX ? payment.description : null,
+          payment.note !== undefined
+            ? payment.note
+            : payment.description.length > NAME_MAX
+              ? payment.description
+              : null,
+          payment.category_id ?? null,
+          payment.payment_method_id ?? null,
           payment.key,
         ]
       );

@@ -31,6 +31,7 @@ const PAIRS = [
   ["onAccent", "muted", 3], // the picked "Once" in the payment form
   ["onToast", "toast", 4.5],
   ["ink", "warnSoft", 4.5], // the backup banner
+  ["bad", "warnSoft", 4.5], // "No category yet" on the import review
   ["placeholder", "surface", 3], // hint text in empty boxes
 ];
 
