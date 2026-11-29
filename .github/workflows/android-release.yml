@@ -1,0 +1,114 @@
+# Builds the phone app's APK on GitHub's computers, signs it with the project's release key
+# (kept in the repo's encrypted Secrets), checks it, and publishes it on the Releases page.
+#   - Pushing a version tag like v1.0.0 makes a release (see docs/releasing.md).
+#   - "Run workflow" on the Actions tab makes a test build to download, without releasing.
+name: Android release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write # to publish the release
+
+env:
+  EXPO_NO_TELEMETRY: 1 # don't send usage data to Expo
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Set up Java (for Android's build tools)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install the packages
+        run: npm ci
+
+      - name: Run every test (nothing is released if one fails)
+        run: npx jest
+
+      - name: Check the tag matches the app's version
+        if: startsWith(github.ref, 'refs/tags/')
+        run: node scripts/check-release.js version "$GITHUB_REF_NAME"
+
+      - name: Make the Android project from app.json
+        run: npx expo prebuild --platform android --no-install
+
+      - name: Build the APK
+        working-directory: mobile/android
+        run: ./gradlew assembleRelease --no-daemon
+
+      - name: Sign it with the release key
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "The release key isn't in the repo's Secrets yet (see docs/releasing.md)." >&2
+            exit 1
+          fi
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)"
+          echo "BUILD_TOOLS=$BUILD_TOOLS" >> "$GITHUB_ENV"
+          # The key exists only for this step, in the build computer's temporary folder.
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.keystore"
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks "$RUNNER_TEMP/release.keystore" \
+            --ks-key-alias "$ANDROID_KEY_ALIAS" \
+            --ks-pass env:ANDROID_KEYSTORE_PASSWORD \
+            --key-pass env:ANDROID_KEY_PASSWORD \
+            --out finance-manager.apk \
+            android/app/build/outputs/apk/release/app-release.apk
+          rm "$RUNNER_TEMP/release.keystore"
+
+      - name: Check the APK (signed with our key, asks for no permissions)
+        run: |
+          "$BUILD_TOOLS/apksigner" verify --print-certs finance-manager.apk | tee signer.txt
+          if grep -q "CN=Android Debug" signer.txt; then
+            echo "The APK is signed with the debug key, not the release key." >&2
+            exit 1
+          fi
+          "$BUILD_TOOLS/aapt2" dump permissions finance-manager.apk > permissions.txt
+          node scripts/check-release.js permissions permissions.txt
+
+      - name: Name it with the version
+        run: |
+          VERSION=$(node -p "require('./app.json').expo.version")
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          mv finance-manager.apk "finance-manager-$VERSION.apk"
+
+      - name: Keep the test build to download (manual runs)
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: finance-manager-${{ env.VERSION }}-test-${{ github.run_number }}
+          path: mobile/finance-manager-${{ env.VERSION }}.apk
+          retention-days: 7
+
+      - name: Publish the release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "finance-manager-$VERSION.apk" \
+            --title "Finance Manager $VERSION" \
+            --notes "Install on Android: open this page on the phone and tap finance-manager-$VERSION.apk (allow installing from the browser when asked), or let Obtainium update the app. Signed with the project's release key. It works without the internet and asks for no permissions."
