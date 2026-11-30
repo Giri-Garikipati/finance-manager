@@ -9,6 +9,8 @@ An offline personal finance app for Android: record every payment the moment it 
 
 *The phone app, with made-up example data.*
 
+**Want to try it?** Follow the [step-by-step guide](docs/user-guide.md): installing, your first five minutes, everyday use, importing a bank statement and backing up.
+
 ## Status
 
 | Part | What it is | Status |
@@ -26,7 +28,7 @@ I'm a student in India planning to move to Germany for university in 2027. I wan
 1. On the phone, open the [latest release](https://github.com/Giri-Garikipati/finance-manager/releases/latest) and download `finance-manager-<version>.apk`.
 2. Open it and allow installing from the browser when Android asks.
 
-A newer version installs over the old one and keeps all its data, because every version is signed with the same key. Releases are built, checked and published by GitHub: see [docs/releasing.md](docs/releasing.md).
+A newer version installs over the old one and keeps all its data, because every version is signed with the same key. The [step-by-step guide](docs/user-guide.md) walks through it, with a QR code to scan. Releases are built, checked and published by GitHub: see [docs/releasing.md](docs/releasing.md).
 
 ## What the phone app does
 
