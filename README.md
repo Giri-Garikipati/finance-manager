@@ -115,7 +115,7 @@ cd frontend && npm test
 4. [x] Recurring payments and subscriptions
 5. [x] Dashboard with charts and animations
 6. [x] Backup and restore (password-locked file, for moving to a new phone) and an old-backup reminder
-7. [ ] Install on the phone, with easy updates
+7. [x] Install on the phone, with easy updates (signed APKs built by GitHub on each version tag)
 8. [x] Bank statement import (CSV) and editable sorting rules
 9. [ ] Monthly budgets
 10. [ ] Savings goals

@@ -106,7 +106,7 @@ jobs:
           fi
           rm "$RUNNER_TEMP/release.keystore"
 
-      - name: Check the APK (signed with our key, asks for no permissions)
+      - name: Check the APK (signed with our key, only the allowed permissions)
         run: |
           "$BUILD_TOOLS/apksigner" verify --print-certs finance-manager.apk | tee signer.txt
           if grep -q "CN=Android Debug" signer.txt; then

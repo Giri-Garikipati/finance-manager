@@ -11,8 +11,8 @@ repository's **Releases** page, and Obtainium on the phone offers the update.
 2. Checks the **tag matches the version** in `mobile/app.json` (`v1.0.0` needs `"version": "1.0.0"`).
 3. Makes the Android project from `app.json` (`npx expo prebuild`) and builds the APK (Gradle).
 4. **Signs it with the release key** from the repository's encrypted Secrets.
-5. **Checks the APK**: signed with the release key (not the debug key), and asking for no
-   permissions at all, so no internet (`mobile/scripts/check-release.js`).
+5. **Checks the APK**: signed with the release key (its fingerprint must match), and asking
+   only for the allowed permissions (notifications), never the internet (`mobile/scripts/check-release.js`).
 6. Publishes a Release named "Finance Manager 1.0.0" with `finance-manager-1.0.0.apk`.
 
 "Run workflow" on the Actions tab does steps 1–5 and keeps the APK as a download for a
