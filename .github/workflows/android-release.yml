@@ -121,9 +121,10 @@ jobs:
             exit 1
           fi
           "$BUILD_TOOLS/aapt2" dump permissions finance-manager.apk > permissions.txt
-          if ! node scripts/check-release.js permissions permissions.txt > check.txt 2>&1; then
-            cat check.txt
-            echo "::error title=Permissions::$(tr '\n' ' ' < check.txt | cut -c1-500)"
+          if ! node scripts/check-release.js permissions permissions.txt > check.txt 2> problem.txt; then
+            cat check.txt problem.txt
+            # Only the unexpected ones, in full, so the note says exactly what to block.
+            echo "::error title=Permissions::$(tr '\n' ' ' < problem.txt | cut -c1-3000)"
             exit 1
           fi
           cat check.txt
