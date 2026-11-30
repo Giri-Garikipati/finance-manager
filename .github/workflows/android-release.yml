@@ -56,7 +56,15 @@ jobs:
         working-directory: mobile/android
         # Only for 64-bit ARM phones (nearly every phone today, the Nord 5 too): the APK is about
         # a third of the size of one that also carries the other three kinds of processor.
-        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a
+        # If it fails, Gradle's own "What went wrong" part is posted as a note on the run's page.
+        run: |
+          set -o pipefail
+          if ! ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a 2>&1 | tee "$RUNNER_TEMP/gradle.log"; then
+            WHAT="$(sed -n '/What went wrong/,/Try:/p' "$RUNNER_TEMP/gradle.log" | head -n 40 | tr '\n' ' ' | cut -c1-3000)"
+            if [ -z "$WHAT" ]; then WHAT="$(grep -iE 'error|exception|failed' "$RUNNER_TEMP/gradle.log" | tail -n 20 | tr '\n' ' ' | cut -c1-3000)"; fi
+            echo "::error title=Build::$WHAT"
+            exit 1
+          fi
 
       - name: Sign it with the release key
         env:
