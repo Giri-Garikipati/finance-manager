@@ -24,17 +24,17 @@ jobs:
         working-directory: mobile
     steps:
       - name: Get the code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: mobile/package-lock.json
 
       - name: Set up Java (for Android's build tools)
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 17
@@ -63,21 +63,37 @@ jobs:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
-          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
-            echo "The release key isn't in the repo's Secrets yet (see docs/releasing.md)." >&2
-            exit 1
-          fi
-          BUILD_TOOLS="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)"
+          # Every problem is reported as an "::error" line: GitHub shows it on the run's page,
+          # in plain words. (No secret is ever printed.)
+          fail() { echo "::error title=Signing::$1"; rm -f "$RUNNER_TEMP/release.keystore"; exit 1; }
+
+          [ -n "$ANDROID_KEYSTORE_BASE64" ] || fail "The ANDROID_KEYSTORE_BASE64 secret is missing or empty (see docs/releasing.md)."
+          [ -n "$ANDROID_KEYSTORE_PASSWORD" ] || fail "The ANDROID_KEYSTORE_PASSWORD secret is missing or empty (see docs/releasing.md)."
+
+          # Android's build tools (apksigner, aapt2): the newest version in the Android SDK.
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          if [ -z "$SDK" ]; then SDK="$(sed -n 's/^sdk\.dir=//p' android/local.properties 2>/dev/null || true)"; fi
+          BUILD_TOOLS="$(find "$SDK/build-tools" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort -V | tail -n 1 || true)"
+          [ -n "$BUILD_TOOLS" ] || fail "Android's build tools weren't found (Android SDK: ${SDK:-not set})."
           echo "BUILD_TOOLS=$BUILD_TOOLS" >> "$GITHUB_ENV"
+          echo "Using $BUILD_TOOLS"
+
           # The key exists only for this step, in the build computer's temporary folder.
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.keystore"
-          "$BUILD_TOOLS/apksigner" sign \
+          # --ignore-garbage skips line breaks or spaces that came along with the pasted text.
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode --ignore-garbage > "$RUNNER_TEMP/release.keystore" \
+            || fail "The ANDROID_KEYSTORE_BASE64 secret isn't the key as text. Copy it again with mobile/scripts/make-release-key.ps1."
+          [ -s "$RUNNER_TEMP/release.keystore" ] || fail "The ANDROID_KEYSTORE_BASE64 secret turned into an empty file."
+
+          if ! "$BUILD_TOOLS/apksigner" sign \
             --ks "$RUNNER_TEMP/release.keystore" \
             --ks-key-alias finance-manager \
             --ks-pass env:ANDROID_KEYSTORE_PASSWORD \
             --key-pass env:ANDROID_KEYSTORE_PASSWORD \
             --out finance-manager.apk \
-            android/app/build/outputs/apk/release/app-release.apk
+            android/app/build/outputs/apk/release/app-release.apk 2> "$RUNNER_TEMP/sign-errors.txt"; then
+            cat "$RUNNER_TEMP/sign-errors.txt" >&2
+            fail "apksigner couldn't sign: $(tr '\n' ' ' < "$RUNNER_TEMP/sign-errors.txt" | cut -c1-400)"
+          fi
           rm "$RUNNER_TEMP/release.keystore"
 
       - name: Check the APK (signed with our key, asks for no permissions)
@@ -88,7 +104,13 @@ jobs:
             exit 1
           fi
           "$BUILD_TOOLS/aapt2" dump permissions finance-manager.apk > permissions.txt
-          node scripts/check-release.js permissions permissions.txt
+          if ! node scripts/check-release.js permissions permissions.txt > check.txt 2>&1; then
+            cat check.txt
+            echo "::error title=Permissions::$(tr '\n' ' ' < check.txt | cut -c1-500)"
+            exit 1
+          fi
+          cat check.txt
+          echo "::notice title=APK checked::$(tr '\n' ' ' < check.txt | cut -c1-300) Signed by: $(grep -m1 'certificate DN' signer.txt | cut -c1-120)"
 
       - name: Name it with the version
         run: |
