@@ -58,10 +58,10 @@ jobs:
 
       - name: Sign it with the release key
         env:
+          # Two Secrets: the key file as text, and its password. (The key's name inside the file,
+          # "finance-manager", isn't secret, and the key shares the file's password.)
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
             echo "The release key isn't in the repo's Secrets yet (see docs/releasing.md)." >&2
@@ -73,9 +73,9 @@ jobs:
           echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.keystore"
           "$BUILD_TOOLS/apksigner" sign \
             --ks "$RUNNER_TEMP/release.keystore" \
-            --ks-key-alias "$ANDROID_KEY_ALIAS" \
+            --ks-key-alias finance-manager \
             --ks-pass env:ANDROID_KEYSTORE_PASSWORD \
-            --key-pass env:ANDROID_KEY_PASSWORD \
+            --key-pass env:ANDROID_KEYSTORE_PASSWORD \
             --out finance-manager.apk \
             android/app/build/outputs/apk/release/app-release.apk
           rm "$RUNNER_TEMP/release.keystore"

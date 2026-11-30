@@ -39,22 +39,32 @@ from the same developer and may replace the installed app while keeping its data
 is lost, no update can be installed over the app any more; it would have to be uninstalled
 (which deletes its data) and the data restored from a backup file.
 
-### 1. Make the key
+### 1. Make the key and give it to GitHub
 
-Java's `keytool` comes with the Java already on the laptop. In PowerShell:
-
-```powershell
-New-Item -ItemType Directory -Force "$HOME\Documents\FinanceManager-keys"
-```
+One script does it (`mobile/scripts/make-release-key.ps1`). From the project folder:
 
 ```powershell
-& "C:\Program Files\Java\jre-1.8\bin\keytool.exe" -genkeypair -v -storetype PKCS12 -keystore "$HOME\Documents\FinanceManager-keys\finance-manager-release.keystore" -alias finance-manager -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Finance Manager"
+powershell -ExecutionPolicy Bypass -File mobile\scripts\make-release-key.ps1
 ```
 
-- It asks for a **password** twice: choose a strong one and save it in a password manager.
-- `-dname "CN=Finance Manager"` is the name written into the key. It can be read from the
-  public APK, so it's deliberately not a person's name.
-- `-validity 10000` days is about 27 years.
+- It asks for a **password** twice (nothing shows while typing). Choose a strong one and save
+  it in a password manager.
+- It makes the key with Java's `keytool` (already on the laptop) in
+  `Documents\FinanceManager-keys`. The name written into the key is "Finance Manager": it
+  can be read from the public APK, so it's deliberately not a person's name. It lasts 10,000
+  days (about 27 years).
+- It copies the key file as text (base64: the file's bytes written as letters and digits)
+  and opens GitHub's "new secret" page for the repository.
+
+On that page, add **two** secrets (names exactly as written):
+
+| Name | Secret |
+|---|---|
+| `ANDROID_KEYSTORE_BASE64` | Ctrl+V (the script copied it) |
+| `ANDROID_KEYSTORE_PASSWORD` | The password you chose |
+
+GitHub encrypts Secrets: builds can use them, but nobody can read them back, not even the
+repository's owner, and they're never shown in build logs.
 
 ### 2. Keep it safe
 
@@ -62,24 +72,3 @@ New-Item -ItemType Directory -Force "$HOME\Documents\FinanceManager-keys"
   `.gitignore` refuses `.keystore` files anyway: it must never be in the repository.
 - Keep **one backup copy** somewhere else (a USB stick, or your own cloud drive). The file
   is protected by its password.
-
-### 3. Give it to GitHub
-
-On github.com: the repository → **Settings** → **Secrets and variables** → **Actions** →
-**New repository secret**. Add these four (names exactly as written):
-
-| Name | Value |
-|---|---|
-| `ANDROID_KEYSTORE_BASE64` | The key file as text: run the command below, then paste |
-| `ANDROID_KEYSTORE_PASSWORD` | The password you chose |
-| `ANDROID_KEY_ALIAS` | `finance-manager` |
-| `ANDROID_KEY_PASSWORD` | The same password (with this kind of key file, the key and the file share one password) |
-
-This copies the key file as text (base64: the file's bytes written as letters and digits):
-
-```powershell
-[Convert]::ToBase64String([IO.File]::ReadAllBytes("$HOME\Documents\FinanceManager-keys\finance-manager-release.keystore")) | Set-Clipboard
-```
-
-GitHub encrypts Secrets: builds can use them, but nobody can read them back, not even the
-repository's owner, and they're never shown in build logs.
