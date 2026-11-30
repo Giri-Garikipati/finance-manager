@@ -39,3 +39,14 @@ test("an APK that asks for the internet (or anything else) fails", () => {
   // Another app's private permission isn't allowed either.
   expect(unexpectedPermissions(["com.other.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"], PACKAGE)).toHaveLength(1);
 });
+
+test("the notification permissions are allowed, and the internet still isn't", () => {
+  const names = [
+    "android.permission.POST_NOTIFICATIONS",
+    "android.permission.RECEIVE_BOOT_COMPLETED",
+    "android.permission.WAKE_LOCK",
+    "android.permission.INTERNET",
+    "android.permission.ACCESS_NETWORK_STATE",
+  ];
+  expect(unexpectedPermissions(names, PACKAGE)).toEqual(["android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE"]);
+});

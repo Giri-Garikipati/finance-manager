@@ -16,6 +16,7 @@ import {
   resumeRecurring,
   updateRecurring,
 } from "../../recurring/recurringDb";
+import { rebookQuietly } from "../../notifications/rebook";
 import { scheduleText } from "../../recurring/RecurringRow";
 import { radius, space, useColours, useStyles } from "../../theme";
 
@@ -67,6 +68,7 @@ export default function RecurringScreen() {
     try {
       const result = await action();
       if (result?.error) return setProblem({ id: Date.now(), message: result.error });
+      rebookQuietly(db); // its notifications change with it
       setConfirming(null);
       if (leave) goBack();
       else await load();

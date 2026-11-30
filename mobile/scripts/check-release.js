@@ -5,11 +5,18 @@
 const { readFileSync } = require("fs");
 const { join } = require("path");
 
-// Permissions the finished APK may have. Android adds this one to every app on Android 13+:
-// it's private to the app itself (other apps can't use it to reach it), not a request to
-// the phone. Anything else fails the build, so the "asks for nothing" promise stays true.
+// Permissions the finished APK may have. Anything else fails the build, so what the app
+// asks for never grows by accident (and the internet stays blocked).
 function allowedPermissions(packageName) {
-  return [`${packageName}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`];
+  return [
+    // Android adds this to every app on Android 13+: private to the app itself (other apps
+    // can't use it to reach it), not a request to the phone.
+    `${packageName}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`,
+    // Notifications for repeating payments (version 1.0.1):
+    "android.permission.POST_NOTIFICATIONS", // showing them (Android asks you first)
+    "android.permission.RECEIVE_BOOT_COMPLETED", // booking them again after the phone restarts
+    "android.permission.WAKE_LOCK", // keeping the phone awake for a moment when one goes off
+  ];
 }
 
 /** "v1.0.0" -> "1.0.0"; anything else -> null. */

@@ -6,6 +6,7 @@ import { todayKey } from "../../dates";
 import { formatMoney } from "../../money";
 import PaymentForm from "../../payments/PaymentForm";
 import { addPayment } from "../../payments/paymentsDb";
+import { rebookQuietly } from "../../notifications/rebook";
 import { addRecurring } from "../../recurring/recurringDb";
 
 // The Add tab: the payment form, plus a "Saved" banner after each payment.
@@ -34,6 +35,7 @@ export default function AddScreen() {
           { ...payment, frequency, start_date: payment.payment_date, end_date: null },
           todayKey()
         );
+        rebookQuietly(db); // its notifications
         message = `Saved ${payment.name} · ${amount} ${frequency}`;
         if (added > 1) message += ` · ${added} payments added so far`;
       } else {

@@ -6,6 +6,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { APPEARANCE_CHOICES } from "../../appearance/appearance";
 import { useAppearance, useScheme } from "../../appearance/ThemeProvider";
 import BackupCard from "../../backup/BackupCard";
+import NotificationsCard from "../../notifications/NotificationsCard";
 import Segmented from "../../components/Segmented";
 import TestDataCard from "../../payments/TestDataCard";
 import { radius, space, useColours, useStyles } from "../../theme";
@@ -48,6 +49,8 @@ export default function SettingsScreen() {
           onPress={() => router.push("/rules")}
         />
       </View>
+
+      <NotificationsCard />
 
       <AppearanceCard />
 

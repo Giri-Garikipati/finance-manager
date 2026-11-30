@@ -30,6 +30,8 @@ test("the app asks for no other permissions it doesn't need", () => {
       "android.permission.VIBRATE", // the app never vibrates
       "android.permission.READ_EXTERNAL_STORAGE", // files are picked and shared without it
       "android.permission.WRITE_EXTERNAL_STORAGE",
+      "android.permission.ACCESS_NETWORK_STATE", // Firebase's: the app never uses the network
+      "com.google.android.c2dm.permission.RECEIVE", // Firebase's push messages: not used
     ])
   );
 });
