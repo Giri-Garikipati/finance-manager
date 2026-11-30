@@ -23,6 +23,12 @@ test("Android forbids the app from using the internet, so data can't leave the p
   expect(expo.android.blockedPermissions).toContain("android.permission.INTERNET");
 });
 
+test("Android's Auto Backup is off: the data is never copied to Google's servers without you", () => {
+  // Without this, Android may quietly copy the app's database to the phone's Google account.
+  // The only copies are the password-locked backup files you make yourself.
+  expect(expo.android.allowBackup).toBe(false);
+});
+
 test("the app asks for no other permissions it doesn't need", () => {
   expect(expo.android.blockedPermissions).toEqual(
     expect.arrayContaining([

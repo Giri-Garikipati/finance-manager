@@ -13,6 +13,7 @@
     "android": {
       "package": "io.github.girigarikipati.financemanager",
       "versionCode": 2,
+      "allowBackup": false,
       "adaptiveIcon": {
         "backgroundColor": "#2D4BA8",
         "foregroundImage": "./assets/android-icon-foreground.png",
