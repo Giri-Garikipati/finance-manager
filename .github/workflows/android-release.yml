@@ -54,7 +54,9 @@ jobs:
 
       - name: Build the APK
         working-directory: mobile/android
-        run: ./gradlew assembleRelease --no-daemon
+        # Only for 64-bit ARM phones (nearly every phone today, the Nord 5 too): the APK is about
+        # a third of the size of one that also carries the other three kinds of processor.
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a
 
       - name: Sign it with the release key
         env:
@@ -100,7 +102,14 @@ jobs:
         run: |
           "$BUILD_TOOLS/apksigner" verify --print-certs finance-manager.apk | tee signer.txt
           if grep -q "CN=Android Debug" signer.txt; then
-            echo "The APK is signed with the debug key, not the release key." >&2
+            echo "::error title=Signing::The APK is signed with the debug key, not the release key."
+            exit 1
+          fi
+          # The release key's fingerprint (public: anyone can read it from the APK). If the
+          # Secrets ever held a different key, phones would refuse the update, so stop here.
+          RELEASE_KEY_SHA256="9379f4c6fbe412aa24c5579c999d1040e67fd2c706a91190e0bafa77da8c783b"
+          if ! grep -qi "certificate SHA-256 digest: $RELEASE_KEY_SHA256" signer.txt; then
+            echo "::error title=Signing::The APK isn't signed with the project's release key (its fingerprint doesn't match). Check the ANDROID_KEYSTORE_BASE64 secret."
             exit 1
           fi
           "$BUILD_TOOLS/aapt2" dump permissions finance-manager.apk > permissions.txt
