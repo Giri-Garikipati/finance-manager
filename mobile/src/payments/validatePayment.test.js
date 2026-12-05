@@ -122,6 +122,11 @@ test("a payment for someone else keeps their name and the reminder date", () => 
   expect(result.payment.remind_on).toBe("2026-11-30");
 });
 
+test("two spaces typed by mistake inside a name become one, so it's the same person", () => {
+  const result = validatePayment(form({ forSomeone: true, person: "Ravi   Kumar" }));
+  expect(result.payment.person).toBe("Ravi Kumar");
+});
+
 test("someone paying you back has no reminder", () => {
   const result = validatePayment(form({ type: "income", forSomeone: true, person: "Mom", remindOn: "2026-11-30" }));
   expect(result.payment).toMatchObject({ type: "income", person: "Mom", remind_on: null });

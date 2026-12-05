@@ -15,7 +15,7 @@ An offline personal finance app for Android: record every payment the moment it 
 
 | Part | What it is | Status |
 |---|---|---|
-| `mobile/` | Phone app: React Native with Expo, data in SQLite on the phone, no internet | **Version 1.0.1, in daily use on my phone.** 649 tests. Steps 1–8 of 11 done |
+| `mobile/` | Phone app: React Native with Expo, data in SQLite on the phone, no internet | **Version 1.0.1, in daily use on my phone.** 650 tests. Steps 1–8 of 11 done |
 | `backend/` | Python API: FastAPI, SQLAlchemy, Alembic | Finished, 196 tests |
 | `frontend/` | React web dashboard: Vite, React Router, Recharts | Login and dashboard finished, 15 tests |
 

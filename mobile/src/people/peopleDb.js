@@ -6,11 +6,11 @@ import { checkName } from "../checkName";
 export const PERSON_NAME_MAX = 30;
 
 /**
- * A typed name, cleaned: "  Mom " -> { name: "Mom" }. Empty -> { name: null } (nobody).
- * Too long -> { error }.
+ * A typed name, cleaned: "  Mom " -> { name: "Mom" }, "Ravi  Kumar" -> { name: "Ravi Kumar" }.
+ * Empty -> { name: null } (nobody). Too long -> { error }.
  */
 export function cleanPersonName(text) {
-  const name = String(text ?? "").trim();
+  const name = String(text ?? "").trim().replace(/\s+/g, " ");
   if (name === "") return { name: null };
   if (name.length > PERSON_NAME_MAX) return { error: `Use at most ${PERSON_NAME_MAX} characters.` };
   return { name };
