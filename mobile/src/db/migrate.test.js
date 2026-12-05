@@ -428,3 +428,63 @@ test.each(["25:00", "24:00", "9:5", "9:05", "12:60", "noon", "14:05:00"])("the t
   await migrate(db);
   await expect(insertPayment(db, taco({ payment_time: time }))).rejects.toThrow();
 });
+
+// --- Change 10: payments for other people, and what you really have ---
+
+test("upgrading from version 9 keeps every payment, none of them for someone else", async () => {
+  const db = await openMemoryDatabase();
+  await migrate(db, MIGRATIONS.slice(0, 9)); // a phone still on version 9
+  await insertPayment(db, taco({ payment_time: "13:05" }));
+
+  await migrate(db);
+
+  expect(await db.getFirstAsync("SELECT name, payment_time, person_id, remind_on FROM payments")).toEqual({
+    name: "Taco",
+    payment_time: "13:05",
+    person_id: null,
+    remind_on: null,
+  });
+  expect((await db.getFirstAsync("SELECT COUNT(*) AS n FROM balance_checks")).n).toBe(0);
+});
+
+test("a person with payments can't be deleted, so their payments never become your own spending", async () => {
+  const db = await openMemoryDatabase();
+  await migrate(db);
+  const mom = (await db.runAsync("INSERT INTO people (name) VALUES ('Mom')")).lastInsertRowId;
+  const ravi = (await db.runAsync("INSERT INTO people (name) VALUES ('Ravi')")).lastInsertRowId;
+  await insertPayment(db, taco({ person_id: mom, remind_on: "2026-11-30" }));
+
+  await expect(db.runAsync("DELETE FROM people WHERE id = ?", [mom])).rejects.toThrow();
+  await db.runAsync("DELETE FROM people WHERE id = ?", [ravi]); // no payments: fine
+  expect((await db.getFirstAsync("SELECT COUNT(*) AS n FROM people")).n).toBe(1);
+});
+
+test("the same person can't be added twice, whatever the capital letters", async () => {
+  const db = await openMemoryDatabase();
+  await migrate(db);
+  await db.runAsync("INSERT INTO people (name) VALUES ('Mom')");
+  await expect(db.runAsync("INSERT INTO people (name) VALUES ('mom')")).rejects.toThrow();
+});
+
+test.each(["2026-02-30", "30/11/2026", "soon"])("the reminder date %j is refused", async (date) => {
+  const db = await openMemoryDatabase();
+  await migrate(db);
+  await expect(insertPayment(db, taco({ remind_on: date }))).rejects.toThrow();
+});
+
+test("a balance check needs a real date and time, and can be below 0", async () => {
+  const db = await openMemoryDatabase();
+  await migrate(db);
+  const check = (amount, date, time) =>
+    db.runAsync("INSERT INTO balance_checks (currency, amount_minor, check_date, check_time) VALUES ('INR', ?, ?, ?)", [
+      amount,
+      date,
+      time,
+    ]);
+
+  await check(2340000, "2026-12-06", "10:15");
+  await check(-50000, "2026-12-07", "09:00"); // overdrawn
+  await expect(check(100.5, "2026-12-06", "10:15")).rejects.toThrow(); // not whole paise
+  await expect(check(100, "2026-12-32", "10:15")).rejects.toThrow();
+  await expect(check(100, "2026-12-06", "25:00")).rejects.toThrow();
+});

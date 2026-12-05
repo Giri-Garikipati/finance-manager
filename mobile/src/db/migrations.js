@@ -187,4 +187,40 @@ export const MIGRATIONS = [
     `,
     run: addStarterRules, // about 60 common Indian names (Swiggy, Uber, UPI...)
   },
+  {
+    version: 10,
+    description: "Payments for other people (paid back later), and what you really have",
+    sql: `
+      -- People you pay for and who pay you back, like Mom or a flatmate.
+      CREATE TABLE people (
+        id    INTEGER PRIMARY KEY AUTOINCREMENT,
+        name  TEXT    NOT NULL UNIQUE COLLATE NOCASE CHECK (length(trim(name)) BETWEEN 1 AND 30)
+      );
+
+      -- Money between you and someone else. On an expense: you paid for them, and they'll
+      -- pay you back. On an income: they paid you back. Neither is your own spending or
+      -- income, so totals, charts and Safe to spend leave these out.
+      -- No ON DELETE: the database refuses to delete a person who still has payments, so
+      -- their payments can never quietly turn into your own spending.
+      ALTER TABLE payments ADD COLUMN person_id INTEGER REFERENCES people (id);
+      CREATE INDEX payments_by_person ON payments (person_id);
+
+      -- For an expense paid for someone: the first day to remind you they owe you (then
+      -- every few days until they've paid). Empty: no reminder.
+      ALTER TABLE payments ADD COLUMN remind_on TEXT CHECK (remind_on IS NULL OR date(remind_on) IS remind_on);
+
+      -- "Your money": what you told the app you really had (bank, cash and wallets) and
+      -- when. Everything else is worked out from these and your payments, so changing an
+      -- old payment later still gives the right totals.
+      CREATE TABLE balance_checks (
+        id            INTEGER PRIMARY KEY AUTOINCREMENT,
+        currency      TEXT    NOT NULL CHECK (length(currency) = 3),
+        -- Whole paise, like payments. It can be below 0 (an overdrawn account).
+        amount_minor  INTEGER NOT NULL CHECK (typeof(amount_minor) = 'integer'),
+        check_date    TEXT    NOT NULL CHECK (date(check_date) IS check_date),
+        check_time    TEXT    NOT NULL CHECK (length(check_time) = 5 AND time(check_time) IS check_time || ':00'),
+        created_at    TEXT    NOT NULL DEFAULT (datetime('now'))
+      );
+    `,
+  },
 ];

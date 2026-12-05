@@ -12,6 +12,7 @@ import MonthSwitcher from "../../components/MonthSwitcher";
 import { dayLabel, monthLabel, monthOf, todayKey } from "../../dates";
 import { listMethods } from "../../methods/methodsDb";
 import { DEFAULT_CURRENCY, formatMoney } from "../../money";
+import { owedPaymentIds } from "../../owed/owedDb";
 import { groupByDay, totals } from "../../payments/history";
 import PaymentRow from "../../payments/PaymentRow";
 import { listPayments, NO_METHOD, NO_TAGS, UNCATEGORISED } from "../../payments/paymentsDb";
@@ -28,6 +29,7 @@ export default function PaymentsScreen() {
   const today = todayKey();
   const thisMonth = monthOf(today);
   const [month, setMonth] = useState(thisMonth);
+  const [owedIds, setOwedIds] = useState(new Set()); // payments for someone not paid back yet
   const [search, setSearch] = useState("");
   // null for all categories, or { id, label }; id is UNCATEGORISED for payments without one.
   const [category, setCategory] = useState(null);
@@ -61,14 +63,20 @@ export default function PaymentsScreen() {
   useFocusEffect(
     useCallback(() => {
       let current = true;
-      listPayments(db, {
-        month,
-        search,
-        categoryId: category ? category.id : null,
-        methodId: method ? method.id : null,
-        tagId: tag ? tag.id : null,
-      }).then((rows) => {
-        if (current) setPayments(rows);
+      Promise.all([
+        listPayments(db, {
+          month,
+          search,
+          categoryId: category ? category.id : null,
+          methodId: method ? method.id : null,
+          tagId: tag ? tag.id : null,
+        }),
+        owedPaymentIds(db), // payments for someone that aren't paid back yet
+      ]).then(([rows, owed]) => {
+        if (current) {
+          setPayments(rows);
+          setOwedIds(owed);
+        }
       });
       return () => {
         current = false;
@@ -251,7 +259,11 @@ export default function PaymentsScreen() {
                 layout={LinearTransition}
                 style={index > 0 && styles.divider}
               >
-                <PaymentRow payment={payment} onPress={() => router.push(`/payment/${payment.id}`)} />
+                <PaymentRow
+                  payment={payment}
+                  owed={owedIds.has(payment.id)}
+                  onPress={() => router.push(`/payment/${payment.id}`)}
+                />
               </Animated.View>
             ))}
           </View>

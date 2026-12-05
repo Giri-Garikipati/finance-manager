@@ -103,6 +103,7 @@ function HowItsWorkedOut({ inputs, today, money }) {
     : joinParts([
         `${plain(inputs.received)} came in`,
         inputs.stillComing > 0 && `${plain(inputs.stillComing)} still coming${namesText(inputs.upcomingIncome, today)}`,
+        inputs.leftover > 0 && `${plain(inputs.leftover)} left from earlier months`,
       ]);
   // "₹6,065.10 spent + ₹130 bills due (Google One, 30 Nov)"
   const usedDetail = joinParts([
@@ -191,11 +192,15 @@ function SumLine({ sign, title, detail, amount, tone }) {
   );
 }
 
-/** Choosing where the month's money starts: money coming in (plus keep-aside) or a budget. */
+/**
+ * Choosing where the month's money starts: money coming in (plus keep-aside, and if you like
+ * what was left from earlier months) or a budget.
+ */
 function StartEditor({ inputs, money, onSave, onCancel }) {
   const colours = useColours();
   const styles = useStyles(makeStyles);
   const [mode, setMode] = useState(inputs.budget ? "budget" : "income");
+  const [addLeftover, setAddLeftover] = useState(inputs.addLeftover);
   const [budgetText, setBudgetText] = useState(inputs.budget ? toAmountText(inputs.budget) : "");
   const [keepText, setKeepText] = useState(inputs.keepAside > 0 ? toAmountText(inputs.keepAside) : "");
   const [error, setError] = useState("");
@@ -204,17 +209,17 @@ function StartEditor({ inputs, money, onSave, onCancel }) {
     if (mode === "budget") {
       const result = parseBudget(budgetText);
       if (result.error) return setError(result.error);
-      await onSave({ budget: result.amount, keepAside: inputs.keepAside });
+      await onSave({ budget: result.amount, keepAside: inputs.keepAside, addLeftover });
     } else {
       const result = parseKeepAside(keepText);
       if (result.error) return setError(result.error);
-      await onSave({ budget: null, keepAside: result.amount });
+      await onSave({ budget: null, keepAside: result.amount, addLeftover });
     }
   }
 
   const budgetMode = mode === "budget";
   // What the month starts from without a budget: what came in plus what's still coming.
-  const income = moneyThisMonth({ ...inputs, budget: null });
+  const income = moneyThisMonth({ ...inputs, budget: null, leftover: 0 });
   return (
     <View style={styles.edit}>
       <Text style={styles.label}>Start each month from</Text>
@@ -250,6 +255,28 @@ function StartEditor({ inputs, money, onSave, onCancel }) {
           ? `Leave it empty to use your income this month instead (${short(money(income))}). Everything you spend counts against the budget.`
           : `Your income this month: ${short(money(income))}, what came in plus what’s still coming, minus what you keep aside.`}
       </Text>
+      {/* Only once "Your money" knows what was left (you've told it what you have). */}
+      {!budgetMode && inputs.leftoverAvailable > 0 && (
+        <Pressable
+          onPress={() => setAddLeftover(!addLeftover)}
+          accessibilityRole="checkbox"
+          aria-checked={addLeftover}
+          style={styles.check}
+        >
+          <Ionicons
+            name={addLeftover ? "checkbox" : "square-outline"}
+            size={22}
+            color={addLeftover ? colours.accent : colours.muted}
+          />
+          <View style={styles.checkText}>
+            <Text style={styles.checkTitle}>Add what was left from earlier months</Text>
+            <Text style={styles.hint}>
+              {short(money(inputs.leftoverAvailable))}, from Your money. Then you can spend your savings too, so leave it
+              off to keep them.
+            </Text>
+          </View>
+        </Pressable>
+      )}
       {error !== "" && <Text style={[styles.hint, styles.bad]}>{error}</Text>}
       <View style={styles.row}>
         <Button label="Save" onPress={save} />
@@ -297,9 +324,12 @@ function dayRange(daysLeft, today) {
 /** The "Start from" line under the card. */
 function startText(inputs, money) {
   if (inputs.budget) return `Start from: your budget of ${short(money(inputs.budget))} a month`;
-  const income = short(money(moneyThisMonth({ ...inputs, budget: null })));
-  if (inputs.keepAside > 0) return `Start from: your income this month (${income}), keeping ${short(money(inputs.keepAside))} aside`;
-  return `Start from: your income this month (${income})`;
+  const income = short(money(moneyThisMonth({ ...inputs, budget: null, leftover: 0 })));
+  const leftover = inputs.leftover > 0 ? ` + ${short(money(inputs.leftover))} left from earlier months` : "";
+  if (inputs.keepAside > 0) {
+    return `Start from: your income this month (${income})${leftover}, keeping ${short(money(inputs.keepAside))} aside`;
+  }
+  return `Start from: your income this month (${income})${leftover}`;
 }
 
 /** The bar under "Spent today", growing smoothly to how much of today's amount is spent. */
@@ -328,6 +358,9 @@ const makeStyles = (colours) => StyleSheet.create({
     gap: space.sm,
   },
   label: { fontSize: 13, fontWeight: "600", color: colours.muted },
+  check: { flexDirection: "row", alignItems: "flex-start", gap: space.sm },
+  checkText: { flex: 1, minWidth: 0, gap: 2 },
+  checkTitle: { fontSize: 15, fontWeight: "600", color: colours.ink },
   big: { fontSize: 34, fontWeight: "700", color: colours.good, fontVariant: ["tabular-nums"] },
   body: { fontSize: 15, lineHeight: 22, color: colours.muted },
   good: { color: colours.good },

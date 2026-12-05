@@ -5,8 +5,10 @@ import { StyleSheet, Text, View } from "react-native";
 import { resetReminderForTesting } from "../backup/reminder";
 import Button from "../components/Button";
 import { todayKey } from "../dates";
+import { deleteAllPeople } from "../people/peopleDb";
 import { countRecurring, deleteAllRecurring } from "../recurring/recurringDb";
 import { radius, space, useColours, useStyles } from "../theme";
+import { deleteAllChecks } from "../yourMoney/yourMoneyDb";
 import { countPayments, deleteAllPayments } from "./paymentsDb";
 import { loadSamplePayments } from "./samplePayments";
 
@@ -47,10 +49,13 @@ export default function TestDataCard() {
     await refresh();
   }
 
-  // Deletes the recurring payments too, so loading the samples again doesn't double them.
+  // Deletes the recurring payments, people and "Your money" amounts too, so loading the
+  // samples again doesn't double them.
   async function deleteAll() {
     await deleteAllPayments(db);
     await deleteAllRecurring(db);
+    await deleteAllPeople(db);
+    await deleteAllChecks(db);
     setConfirmingDelete(false);
     setMessage("All payments and repeating payments deleted.");
     await refresh();

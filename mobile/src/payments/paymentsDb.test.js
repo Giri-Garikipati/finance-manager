@@ -35,13 +35,17 @@ const swiggy = {
   payment_method_id: null,
 };
 
-// What getPayment and listPayments add for a payment with no category and no method.
+// What getPayment and listPayments add for a payment with no category and no method,
+// that's your own (for nobody else, so no reminder either).
 const noNames = {
   category_name: null,
   category_type: null,
   category_parent_name: null,
   method_name: null,
   recurring_payment_id: null,
+  person_id: null,
+  person_name: null,
+  remind_on: null,
   tags: [],
 };
 
@@ -283,7 +287,10 @@ test("sample payments get their categories, and one is left Uncategorised", asyn
   const rows = await listPayments(db, { month: "2026-11" });
   const swiggyOrder = rows.find((payment) => payment.name === "Swiggy order");
   expect(swiggyOrder).toMatchObject({ category_parent_name: "Food & dining", category_name: "Food delivery" });
-  const uncategorised = await db.getAllAsync("SELECT DISTINCT name FROM payments WHERE category_id IS NULL");
+  // Of your own payments (a payback from Mom has no category on purpose).
+  const uncategorised = await db.getAllAsync(
+    "SELECT DISTINCT name FROM payments WHERE category_id IS NULL AND person_id IS NULL"
+  );
   expect(uncategorised).toEqual([{ name: "Photocopies and print-outs" }]);
 });
 

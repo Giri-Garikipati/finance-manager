@@ -5,6 +5,7 @@ import { listCategories } from "../categories/categoriesDb";
 import { addDays } from "../dates";
 import { listMethods } from "../methods/methodsDb";
 import { addRecurring, cancelRecurring, pauseRecurring } from "../recurring/recurringDb";
+import { addCheck } from "../yourMoney/yourMoneyDb";
 import { addPayment } from "./paymentsDb";
 
 // [days ago, type, name, amount in paise, note, tags]. 24950 paise = Rs 249.50.
@@ -79,6 +80,10 @@ const SAMPLE_CATEGORIES = {
   "Amazon Prime": ["Subscriptions", "Video streaming"],
   "Duolingo Super": ["Subscriptions", "Learning apps"],
   "Disney+ Hotstar": ["Subscriptions", "Video streaming"],
+  "Medicines": ["Health", "Medicines"],
+  "Groceries for home": ["Food & dining", "Groceries"],
+  "Vegetables": ["Food & dining", "Groceries"],
+  "Movie ticket for Ravi": ["Entertainment", "Movies"],
 };
 
 // How each sample was paid. "Photocopies and print-outs" has none, to show a payment
@@ -109,7 +114,27 @@ const SAMPLE_METHODS = {
   "Amazon Prime": "Debit card",
   "Duolingo Super": "Debit card",
   "Disney+ Hotstar": "UPI",
+  "Medicines": "UPI",
+  "Groceries for home": "UPI",
+  "Vegetables": "Cash",
+  "Movie ticket for Ravi": "UPI",
 };
+
+// Paid for someone else, who pays you back later: [days ago, name, amount in paise, who,
+// remind in how many days (null: don't)]. Mom has paid back the vegetables, not the rest.
+const SAMPLE_FOR_OTHERS = [
+  [2, "Medicines", 84000, "Mom", 1],
+  [4, "Groceries for home", 45000, "Mom", 3],
+  [9, "Movie ticket for Ravi", 26000, "Ravi", null],
+  [18, "Vegetables", 60000, "Mom", 3],
+];
+const SAMPLE_PAYBACKS = [[15, "Mom paid back", 60000, "Mom", "For Vegetables"]];
+
+// "Your money": what you had before the first sample payment (the yearly Amazon Prime, 200
+// days ago), and a correction 3 days ago that was ₹150 less than the app worked out (a
+// forgotten chai, say).
+const SAMPLE_START = { daysAgo: 201, amount: 1200000 };
+const SAMPLE_CORRECTION = { daysAgo: 3, unrecorded: -15000 };
 
 // Payments that repeat: [name, type, amount in paise, how often, started how many days ago,
 // and optionally "paused" or "cancelled" afterwards]. Loading them sets them up as recurring
@@ -179,6 +204,39 @@ export async function loadSamplePayments(db, today) {
   }
 
   let added = payments.length;
+  for (const [daysAgo, name, amountMinor, person, remindIn] of SAMPLE_FOR_OTHERS) {
+    await addPayment(db, {
+      type: "expense",
+      name,
+      amount_minor: amountMinor,
+      currency: "INR",
+      payment_date: addDays(today, -daysAgo),
+      payment_time: "17:40",
+      note: null,
+      tags: [],
+      person,
+      // Reminders counted from the day it was paid, as if added then.
+      remind_on: remindIn === null ? null : addDays(today, remindIn - daysAgo),
+      ...idsFor(SAMPLE_CATEGORIES[name], SAMPLE_METHODS[name]),
+    });
+  }
+  for (const [daysAgo, name, amountMinor, person, note] of SAMPLE_PAYBACKS) {
+    await addPayment(db, {
+      type: "income",
+      name,
+      amount_minor: amountMinor,
+      currency: "INR",
+      payment_date: addDays(today, -daysAgo),
+      payment_time: "20:05",
+      note,
+      tags: [],
+      person,
+      category_id: null,
+      payment_method_id: methodIds.get("UPI") ?? null,
+    });
+  }
+  added += SAMPLE_FOR_OTHERS.length + SAMPLE_PAYBACKS.length;
+
   for (const [name, type, amountMinor, frequency, daysAgo, endState] of SAMPLE_RECURRING) {
     const result = await addRecurring(
       db,
@@ -199,5 +257,18 @@ export async function loadSamplePayments(db, today) {
     if (endState === "paused") await pauseRecurring(db, result.id, today);
     if (endState === "cancelled") await cancelRecurring(db, result.id, today);
   }
+
+  // Your money: a starting amount, then a later correction (saved at what the app worked out
+  // then, plus the unrecorded difference).
+  const at = (daysAgo, hours) => {
+    const [year, month, day] = addDays(today, -daysAgo).split("-").map(Number);
+    return new Date(year, month - 1, day, hours, 0);
+  };
+  await addCheck(db, "INR", SAMPLE_START.amount, at(SAMPLE_START.daysAgo, 9));
+  const { difference } = await addCheck(db, "INR", 0, at(SAMPLE_CORRECTION.daysAgo, 22));
+  // Saving 0 shows how far 0 is from the app's total (difference = 0 − total): put it right.
+  await db.runAsync("UPDATE balance_checks SET amount_minor = ? WHERE id = (SELECT MAX(id) FROM balance_checks)", [
+    -difference + SAMPLE_CORRECTION.unrecorded,
+  ]);
   return { payments: added, recurring: SAMPLE_RECURRING.length };
 }

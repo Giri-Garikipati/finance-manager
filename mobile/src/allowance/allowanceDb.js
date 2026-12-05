@@ -1,6 +1,7 @@
 // What "Safe to spend today" asks the database, and the keep-aside setting.
 import { monthDays, monthOf } from "../dates";
 import { listRecurring } from "../recurring/recurringDb";
+import { yourMoney } from "../yourMoney/yourMoneyDb";
 import { daysLeftInMonth, stillDueThisMonth } from "./allowance";
 
 function keepAsideKey(currency) {
@@ -45,22 +46,55 @@ export async function setBudget(db, currency, amountMinor) {
   );
 }
 
+function addLeftoverKey(currency) {
+  return `add_leftover:${currency}`; // one choice per currency
+}
+
+/** Whether "My income" also adds what was left from earlier months (off until you choose it). */
+export async function getAddLeftover(db, currency) {
+  const row = await db.getFirstAsync("SELECT value FROM settings WHERE key = ?", [addLeftoverKey(currency)]);
+  return row?.value === "1";
+}
+
+/** Saves that choice. */
+export async function setAddLeftover(db, currency, on) {
+  await db.runAsync(
+    `INSERT INTO settings (key, value) VALUES (?, ?)
+     ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
+    [addLeftoverKey(currency), on ? "1" : "0"]
+  );
+}
+
+/**
+ * What was left from earlier months: "Your money" at the start of `today`'s month. 0 until
+ * you've told the app what you have (it would only be a guess), and 0 when it's below 0.
+ */
+async function leftoverAtMonthStart(db, today, currency) {
+  const [year, month, day] = today.split("-").map(Number);
+  const money = await yourMoney(db, currency, new Date(year, month - 1, day, 12));
+  const start = money.months[money.months.length - 1].start;
+  return money.checked && start > 0 ? start : 0;
+}
+
 /**
  * Everything dailyAllowance needs for `today`'s month in one currency, plus the upcoming
  * recurring payments by name, for the "How it's worked out" list.
+ * leftoverAvailable is what was left from earlier months; leftover is the part that counts
+ * (all of it if you chose "add what was left" and have no budget, otherwise 0).
  */
 export async function allowanceInputs(db, today, currency) {
   const { first, last } = monthDays(monthOf(today));
   // One query splits the month's payments into before today, today and later
   // (payments dated later this month, added ahead of time). CASE picks which sum an
-  // amount goes into.
+  // amount goes into. Payments for someone else (and their paybacks) aren't your own
+  // spending or income, so they're left out (person_id IS NULL).
   const rows = await db.getAllAsync(
     `SELECT type,
             COALESCE(SUM(CASE WHEN payment_date < ? THEN amount_minor END), 0) AS before_today,
             COALESCE(SUM(CASE WHEN payment_date = ? THEN amount_minor END), 0) AS today,
             COALESCE(SUM(CASE WHEN payment_date > ? THEN amount_minor END), 0) AS later
      FROM payments
-     WHERE currency = ? AND payment_date BETWEEN ? AND ?
+     WHERE currency = ? AND payment_date BETWEEN ? AND ? AND person_id IS NULL
      GROUP BY type`,
     [today, today, today, currency, first, last]
   );
@@ -72,8 +106,11 @@ export async function allowanceInputs(db, today, currency) {
   const billsDue = stillDueThisMonth(recurring, today, currency, "expense");
   const incomeDue = stillDueThisMonth(recurring, today, currency, "income");
 
+  const budget = await getBudget(db, currency);
+  const leftoverAvailable = await leftoverAtMonthStart(db, today, currency);
+  const addLeftover = await getAddLeftover(db, currency);
   return {
-    budget: await getBudget(db, currency),
+    budget,
     received: income.before_today + income.today,
     stillComing: income.later + incomeDue.total,
     spentBeforeToday: spending.before_today,
@@ -83,5 +120,8 @@ export async function allowanceInputs(db, today, currency) {
     daysLeft: daysLeftInMonth(today),
     upcomingIncome: incomeDue.items,
     upcomingBills: billsDue.items,
+    addLeftover,
+    leftoverAvailable,
+    leftover: addLeftover && !budget ? leftoverAvailable : 0,
   };
 }

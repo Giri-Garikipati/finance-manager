@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import Button from "../../components/Button";
 import Toast from "../../components/Toast";
+import { rebookQuietly } from "../../notifications/rebook";
 import PaymentForm from "../../payments/PaymentForm";
 import { deletePayment, getPayment, updatePayment } from "../../payments/paymentsDb";
 import { getRecurring } from "../../recurring/recurringDb";
@@ -48,6 +49,7 @@ export default function ChangePaymentScreen() {
   async function save(changes) {
     try {
       await updatePayment(db, payment.id, changes);
+      rebookQuietly(db); // in case it's for someone: their reminders change
       goBack();
     } catch (error) {
       console.error(error);
@@ -58,6 +60,7 @@ export default function ChangePaymentScreen() {
   async function remove() {
     try {
       await deletePayment(db, payment.id);
+      rebookQuietly(db);
       goBack();
     } catch (error) {
       console.error(error);

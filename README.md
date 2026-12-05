@@ -15,7 +15,7 @@ An offline personal finance app for Android: record every payment the moment it 
 
 | Part | What it is | Status |
 |---|---|---|
-| `mobile/` | Phone app: React Native with Expo, data in SQLite on the phone, no internet | **Version 1.0.1, in daily use on my phone.** 591 tests. Steps 1–8 of 11 done |
+| `mobile/` | Phone app: React Native with Expo, data in SQLite on the phone, no internet | **Version 1.0.1, in daily use on my phone.** 649 tests. Steps 1–8 of 11 done |
 | `backend/` | Python API: FastAPI, SQLAlchemy, Alembic | Finished, 196 tests |
 | `frontend/` | React web dashboard: Vite, React Router, Recharts | Login and dashboard finished, 15 tests |
 
@@ -35,8 +35,10 @@ A newer version installs over the old one and keeps all its data, because every 
 - **Payments** with an amount, name, category, payment method, tags, date and time ("Now" unless you pick one) and a note. **History** with search and filters by month, category, payment method and tag.
 - **Categories:** 17 categories and 93 sub-categories to start with (Food & dining › Street food, Subscriptions › Video streaming, Moving to Germany › Visa fees...). Categories, payment methods and tags can all be added, renamed or deleted.
 - **Repeating payments and subscriptions** (weekly, monthly, yearly): added when they come due, with pause, resume and cancel, and monthly and yearly totals. **Notifications** on the day each one is due ("Netflix: ₹199 today", "Salary: +₹15,000 today"), with the amounts optionally hidden.
+- **Paid for someone else:** groceries or medicines bought for Mom, who pays you back later. They aren't counted as your spending, Home shows who owes you what, and a reminder comes every 3 days with a **Received the money** button that records the payback (all of it or part).
 - **Home dashboard:**
-  - **Safe to spend today:** what's left of the month (from a monthly budget you set, or your income), split over the days left, with a coloured bar and the sum behind it.
+  - **Your money:** all the money you have now, with each month's leftover carried into the next. You type what you have once; **Correct it** fixes any drift later, shown as "Unrecorded". Month by month: start + in − out = left.
+  - **Safe to spend today:** what's left of the month (from a monthly budget you set, or your income, optionally plus last month's leftover), split over the days left, with a coloured bar and the sum behind it.
   - Money in, out and saved, with the savings rate.
   - Spending by category (open a category to see its sub-categories).
   - The last six months, subscriptions per month, and spending by tag and payment method.
@@ -66,11 +68,13 @@ The back end was built first, and its rules and tests are the specification for 
 **Phone app**
 
 - **No internet at all.** Android blocks the app from the internet (the `INTERNET` permission is removed), and every release build checks the finished APK's permissions against a short allow-list (only notifications). If anything else appears, nothing is released. Android's automatic backup to Google is switched off too.
-- **Safe database upgrades.** The phone's database has 9 numbered changes. Each runs in a transaction together with its version number, so it's applied completely or not at all. There are tests for upgrading from every older version, and a database from a newer app version is refused instead of being touched.
+- **Safe database upgrades.** The phone's database has 10 numbered changes. Each runs in a transaction together with its version number, so it's applied completely or not at all. There are tests for upgrading from every older version, and a database from a newer app version is refused instead of being touched.
 - **Password-locked backups.** The password becomes a key with scrypt (slow on purpose, so guessing passwords takes too long), and AES-256-GCM locks the data. GCM also seals the file: one changed character, even in the readable date, and it won't open. A restore replaces everything in one transaction, and a sample backup from version 1 is opened by the tests, so old backups keep working.
 - **Imports are safe to repeat.** Each statement row gets a fingerprint (date, money in or out, amount, description, and which identical row it is), and a database rule refuses the same fingerprint twice.
 - **Sorting rules match whole words, and the longest wins:** "OLA" matches "UPI/OLA/Ride" but not "COCA COLA", and "SWIGGY INSTAMART" beats "SWIGGY". Category, payment method and name are each worked out on their own.
 - **Releases can always update the installed app.** GitHub builds the APK from a version tag, the tag must match the version in `app.json`, and the build checks the APK is signed with the release key's fingerprint. A different key would make phones refuse the update.
+- **Money for someone else is one column, not a second kind of payment.** A payment with a person is either money you paid for them (out) or money they paid back (in). What they owe is the first minus the second, and paybacks pay off the oldest payments first, so one payback can cover several payments or part of one. Every spending total leaves these payments out.
+- **"Your money" saves only what you told it.** Each "I have ₹23,400 now" is kept with its date and time; the month-by-month totals are worked out from those and the payments every time. So changing an old payment later still gives the right totals, and a correction shows exactly how much went unrecorded.
 - **Notifications are booked on the phone.** The app books the next 60 days of due dates with the phone's own alarms, and books them again whenever it opens or a repeating payment changes. No push server is involved.
 - **Two colour palettes with the same names.** Every screen builds its styles from the palette in use, and a test checks every text colour against its background (WCAG contrast) in both.
 
@@ -176,7 +180,7 @@ cd frontend && npm test
 10. [ ] Savings goals
 11. [ ] Rule-based tips ("Food delivery is up 38% vs last month")
 
-Added along the way: Safe to spend today (with an optional monthly budget), payment times, dark mode, and notifications for repeating payments.
+Added along the way: Safe to spend today (with an optional monthly budget), payment times, dark mode, notifications for repeating payments, payments for someone else (with payback reminders), and Your money (carried over from month to month).
 
 Later: a Germany module for tracking tax-deductible costs and receipts during the year.
 

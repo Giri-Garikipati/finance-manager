@@ -57,6 +57,12 @@ export function dayLabel(key, today) {
   return `${weekday}, ${shortDate}`;
 }
 
+/** A short date: "2 Dec", with the year only when it isn't this year: "31 Dec 2025". */
+export function shortDateLabel(key, today) {
+  const [year, month, day] = key.split("-").map(Number);
+  return `${day} ${MONTH_NAMES[month - 1]}${year === Number(today.slice(0, 4)) ? "" : ` ${year}`}`;
+}
+
 /** The month a date is in: "2026-11-27" -> "2026-11". */
 export function monthOf(key) {
   return key.slice(0, 7);

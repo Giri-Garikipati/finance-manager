@@ -44,6 +44,20 @@ export function plannedNotifications(recurringList, { today, nowTime, time = DEF
       planned.push({ id: `repeating-${recurring.id}-${date}`, date, time, ...wording(recurring, hideAmounts) });
     }
   }
-  planned.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.title.localeCompare(b.title)));
-  return planned.slice(0, MAX_NOTIFICATIONS);
+  return soonestFirst(planned);
+}
+
+/**
+ * Several lists of planned notifications as one (repeating payments and payback reminders),
+ * soonest first, at most MAX_NOTIFICATIONS.
+ */
+export function soonestFirst(...lists) {
+  const all = lists.flat();
+  // Same day: earlier time first, then A to Z.
+  all.sort((a, b) => {
+    const keyA = `${a.date} ${a.time}`;
+    const keyB = `${b.date} ${b.time}`;
+    return keyA < keyB ? -1 : keyA > keyB ? 1 : a.title.localeCompare(b.title);
+  });
+  return all.slice(0, MAX_NOTIFICATIONS);
 }

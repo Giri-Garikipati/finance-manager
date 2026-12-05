@@ -44,10 +44,11 @@ export function stillDueThisMonth(recurringList, today, currency, type) {
 
 /**
  * Where the month's money starts: the monthly budget you set, or, without one, the money
- * that came in plus the money still coming this month.
+ * that came in plus the money still coming this month, plus (if you chose it) what was left
+ * from earlier months.
  */
-export function moneyThisMonth({ budget = null, received, stillComing }) {
-  return budget ? budget : received + stillComing;
+export function moneyThisMonth({ budget = null, received, stillComing, leftover = 0 }) {
+  return budget ? budget : received + stillComing + leftover;
 }
 
 /**

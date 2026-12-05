@@ -45,3 +45,12 @@ test("rupees and euros are never added together", () => {
 test("no payments means no totals", () => {
   expect(totals([])).toEqual([]);
 });
+
+test("payments for someone else and their paybacks are shown but not counted", () => {
+  const list = [
+    { type: "expense", amount_minor: 24950, currency: "INR" },
+    { type: "expense", amount_minor: 84000, currency: "INR", person_id: 1 }, // medicines for Mom
+    { type: "income", amount_minor: 84000, currency: "INR", person_id: 1 }, // Mom paid back
+  ];
+  expect(totals(list)).toEqual([{ currency: "INR", spent: 24950, received: 0 }]);
+});

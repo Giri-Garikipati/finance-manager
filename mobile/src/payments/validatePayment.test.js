@@ -31,6 +31,8 @@ test("a filled-in form becomes a payment ready to save", () => {
       category_id: null, // Uncategorised
       payment_method_id: null, // no method picked
       tags: [],
+      person: null, // your own payment
+      remind_on: null,
     },
   });
 });
@@ -110,4 +112,33 @@ test("a time like 14:05 is saved as it is; no time is saved as none", () => {
 
 test.each(["25:00", "9:5", "noon"])("the time %j is refused", (time) => {
   expect(validatePayment(form({ time })).errors.time).toBe("Pick a real time.");
+});
+
+// --- Paid for someone else ---
+
+test("a payment for someone else keeps their name and the reminder date", () => {
+  const result = validatePayment(form({ forSomeone: true, person: "  Mom ", remindOn: "2026-11-30" }));
+  expect(result.payment.person).toBe("Mom");
+  expect(result.payment.remind_on).toBe("2026-11-30");
+});
+
+test("someone paying you back has no reminder", () => {
+  const result = validatePayment(form({ type: "income", forSomeone: true, person: "Mom", remindOn: "2026-11-30" }));
+  expect(result.payment).toMatchObject({ type: "income", person: "Mom", remind_on: null });
+});
+
+test("with the switch off, the person and reminder are left out", () => {
+  const result = validatePayment(form({ forSomeone: false, person: "Mom", remindOn: "2026-11-30" }));
+  expect(result.payment).toMatchObject({ person: null, remind_on: null });
+});
+
+test("with the switch on, someone must be picked", () => {
+  expect(validatePayment(form({ forSomeone: true, person: " " })).errors.person).toMatch(/who it was for/);
+  expect(validatePayment(form({ type: "income", forSomeone: true, person: null })).errors.person).toMatch(/who paid you back/);
+  expect(validatePayment(form({ forSomeone: true, person: "x".repeat(31) })).errors.person).toMatch(/at most 30/);
+});
+
+test("\"Don't remind me\" or a broken date means no reminder", () => {
+  expect(validatePayment(form({ forSomeone: true, person: "Mom", remindOn: null })).payment.remind_on).toBeNull();
+  expect(validatePayment(form({ forSomeone: true, person: "Mom", remindOn: "2026-02-30" })).payment.remind_on).toBeNull();
 });

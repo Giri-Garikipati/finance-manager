@@ -77,8 +77,12 @@ test("restoring a backup on another phone gives it exactly the same data", async
   expect(restored.tables.settings).toEqual(
     [...original.tables.settings, { key: "last_backup_at", value: createdAt }].sort((a, b) => a.key.localeCompare(b.key))
   );
-  // Including the things that are easy to lose: tags, paused and cancelled repeating payments.
+  // Including the things that are easy to lose: tags, paused and cancelled repeating payments,
+  // the people you pay for, and what you told "Your money" you had.
   expect(restored.tables.payment_tags.length).toBeGreaterThan(0);
+  expect(restored.tables.people.map((row) => row.name)).toEqual(["Mom", "Ravi"]);
+  expect(restored.tables.balance_checks).toHaveLength(2);
+  expect(restored.tables.payments.some((row) => row.person_id !== null && row.remind_on !== null)).toBe(true);
   expect(restored.tables.recurring_payments.map((row) => row.status)).toEqual(
     expect.arrayContaining(["active", "paused", "cancelled"])
   );

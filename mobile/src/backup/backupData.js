@@ -15,8 +15,10 @@ export const BACKUP_TABLES = [
   { name: "sorting_rules", order: "id" },
   { name: "tags", order: "id" },
   { name: "recurring_payments", order: "id" },
+  { name: "people", order: "id" }, // before payments, which point to them
   { name: "payments", order: "id" },
   { name: "payment_tags", order: "payment_id, tag_id" },
+  { name: "balance_checks", order: "id" },
   { name: "settings", order: "key" },
 ];
 

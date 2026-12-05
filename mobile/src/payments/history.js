@@ -20,7 +20,8 @@ export function groupByDay(payments) {
 
 /**
  * Adds up money spent and received, separately for each currency, because rupees and
- * euros can't be added together: [{ currency: "INR", spent: 24950, received: 1500000 }]
+ * euros can't be added together: [{ currency: "INR", spent: 24950, received: 1500000 }].
+ * Payments for someone else and their paybacks aren't your own, so they're left out.
  */
 export function totals(payments) {
   const byCurrency = {};
@@ -29,6 +30,7 @@ export function totals(payments) {
       byCurrency[payment.currency] = { currency: payment.currency, spent: 0, received: 0 };
     }
     const total = byCurrency[payment.currency];
+    if (payment.person_id != null) continue; // for someone else: shown, but not counted
     if (payment.type === "expense") {
       total.spent += payment.amount_minor;
     } else {

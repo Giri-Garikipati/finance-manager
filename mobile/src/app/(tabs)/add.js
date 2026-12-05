@@ -41,6 +41,11 @@ export default function AddScreen() {
       } else {
         await addPayment(db, payment);
         message = `Saved ${amount} · ${payment.name}`;
+        if (payment.person) {
+          // Paid for someone else (or paid back by them): book its reminders.
+          message += payment.type === "expense" ? `, for ${payment.person}` : `, from ${payment.person}`;
+          rebookQuietly(db);
+        }
       }
       setToast({ id: Date.now(), tone: "good", message });
       setFormKey((key) => key + 1);

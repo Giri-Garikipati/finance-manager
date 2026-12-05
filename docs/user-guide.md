@@ -42,8 +42,12 @@ every line of that code here.
 2. **Decide what "Safe to spend today" starts from.** On **Home**, tap **Change** at the bottom
    of the Safe to spend card. Choose **My income** (the money you received this month), or
    **A budget I set** and type an amount, like 12000.
-3. **Turn on reminders.** **Settings → Notifications → On**, then tap **Allow** when Android asks.
-   You'll get a notification on the day each repeating payment is due.
+3. **Tell the app how much money you have.** On **Home**, the **Your money** card: tap **Set it**
+   and type what you have right now (bank accounts + cash + wallets). From then on it keeps a
+   running total, with each month's leftover carried into the next.
+4. **Turn on reminders.** **Settings → Notifications → On**, then tap **Allow** when Android asks.
+   You'll get a notification on the day each repeating payment is due, and reminders while
+   someone owes you money.
 
 ---
 
@@ -51,7 +55,16 @@ every line of that code here.
 
 - **Add a payment as it happens.** **Add** → amount → what it was → tap a category →
   **Save expense**. The time is filled in for you ("Now"), and you can change it.
+- **Paid for someone else?** (Groceries for Mom, a ticket for a friend.) Tick **Paid for someone
+  else** under the name, tap who it was for (or type a new name) and when to remind you. It
+  isn't counted as your spending, so Safe to spend stays the same.
+  - When they pay you back: tap **Received the money** on the reminder, or **Mom paid me back**
+    under **Owed to you** on Home (change the amount if it's only part). The payback is added to
+    your payments by itself.
 - **Check Home.**
+  - **Your money** shows all the money you have. If it doesn't match your bank and wallet, tap
+    **Correct it** and type what you really have. **Month by month** shows each month's start,
+    money in and out, and what was left.
   - **Safe to spend today** shows how much you can spend today and still last the month. Tap
     **How it's worked out** to see the sum.
   - Below it: what came in and went out this month, where your money went (tap a category for
@@ -116,7 +129,8 @@ All your payments, categories and settings stay. Back up first if you want to be
 
 ## 7. Make it yours
 
-- **Categories, payment methods and tags:** Settings → Your lists. Add, rename or delete any of them.
+- **Categories, payment methods, tags and people:** Settings → Your lists. Add, rename or delete
+  any of them.
 - **Light or dark:** Settings → Appearance (it follows your phone unless you choose).
 - **Backup reminder:** Settings → Backup → Remind me on Home after (1 week to 2 months, or Off).
 - **Notifications:** Settings → Notifications: the time they arrive, and "Hide amounts" to

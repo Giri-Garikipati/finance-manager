@@ -13,7 +13,16 @@ import {
   parseKeepAside,
   stillDueThisMonth,
 } from "./allowance";
-import { allowanceInputs, getBudget, getKeepAside, setBudget, setKeepAside } from "./allowanceDb";
+import { addCheck } from "../yourMoney/yourMoneyDb";
+import {
+  allowanceInputs,
+  getAddLeftover,
+  getBudget,
+  getKeepAside,
+  setAddLeftover,
+  setBudget,
+  setKeepAside,
+} from "./allowanceDb";
 
 const TODAY = "2026-11-20";
 
@@ -174,6 +183,9 @@ test("the month's payments are split into before today, today and later", async 
     daysLeft: 11,
     upcomingIncome: [],
     upcomingBills: [],
+    addLeftover: false, // off until you choose it
+    leftoverAvailable: 0, // you haven't told "Your money" what you have
+    leftover: 0,
   });
 });
 
@@ -274,4 +286,38 @@ test("the budget is saved per currency, replaced when saved again, and can be re
   await setBudget(db, "INR", null); // back to money coming in
   expect(await getBudget(db, "INR")).toBeNull();
   expect((await allowanceInputs(db, TODAY, "EUR")).budget).toBe(80000);
+});
+
+// --- Adding what was left from earlier months ---
+
+test("what was left from earlier months is added only if you chose it, and never with a budget", () => {
+  expect(moneyThisMonth({ ...inputs, leftover: 500000 })).toBe(2500000);
+  expect(moneyThisMonth({ ...inputs, budget: 1200000, leftover: 500000 })).toBe(1200000);
+});
+
+test("the leftover is Your money at the start of the month, counted only when you chose it", async () => {
+  const db = await newDatabase();
+  await addCheck(db, "INR", 1000000, new Date(2026, 9, 31, 20, 0)); // ₹10,000 on 31 Oct
+  await addPayment(db, payment({ amount_minor: 200000, payment_date: "2026-10-31", payment_time: "21:00" }));
+  await addPayment(db, payment({ type: "income", amount_minor: 1500000, payment_date: "2026-11-01" }));
+
+  const off = await allowanceInputs(db, TODAY, "INR");
+  expect(off).toMatchObject({ addLeftover: false, leftoverAvailable: 800000, leftover: 0 });
+
+  await setAddLeftover(db, "INR", true);
+  expect(await getAddLeftover(db, "INR")).toBe(true);
+  expect(await allowanceInputs(db, TODAY, "INR")).toMatchObject({ received: 1500000, leftover: 800000 });
+
+  await setBudget(db, "INR", 1200000);
+  expect((await allowanceInputs(db, TODAY, "INR")).leftover).toBe(0); // a budget is already what you allow
+});
+
+test("with no balance set, or a leftover below 0, nothing is added", async () => {
+  const db = await newDatabase();
+  await setAddLeftover(db, "INR", true);
+  await addPayment(db, payment({ type: "income", amount_minor: 1500000, payment_date: "2026-10-01" }));
+  expect((await allowanceInputs(db, TODAY, "INR")).leftover).toBe(0); // no balance check yet
+
+  await addCheck(db, "INR", -50000, new Date(2026, 9, 31, 20, 0)); // overdrawn on 31 Oct
+  expect((await allowanceInputs(db, TODAY, "INR")).leftoverAvailable).toBe(0);
 });

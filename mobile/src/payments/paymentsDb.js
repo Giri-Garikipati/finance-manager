@@ -5,6 +5,7 @@
 // The "?" marks are filled in by SQLite with the values in the list, which keeps
 // typed text from ever being treated as SQL.
 import { monthDays } from "../dates";
+import { personIdFor } from "../people/peopleDb";
 import { setPaymentTags } from "../tags/tagsDb";
 
 /** For the category filter: payments with no category. */
@@ -28,13 +29,15 @@ const SELECT_PAYMENTS = `
          p.category_id, c.name AS category_name, c.type AS category_type,
          parent.name AS category_parent_name,
          p.payment_method_id, m.name AS method_name, p.recurring_payment_id,
+         p.person_id, pe.name AS person_name, p.remind_on,
          (SELECT group_concat(t.name, char(31))
           FROM payment_tags pt JOIN tags t ON t.id = pt.tag_id
           WHERE pt.payment_id = p.id) AS tag_list
   FROM payments p
   LEFT JOIN categories c ON c.id = p.category_id
   LEFT JOIN categories parent ON parent.id = c.parent_id
-  LEFT JOIN payment_methods m ON m.id = p.payment_method_id`;
+  LEFT JOIN payment_methods m ON m.id = p.payment_method_id
+  LEFT JOIN people pe ON pe.id = p.person_id`;
 
 /** Turns the joined tag text into a list, A to Z: "goa␟friends" -> ["friends", "goa"]. */
 function withTags({ tag_list, ...payment }) {
@@ -108,9 +111,9 @@ export async function updatePayment(db, id, payment) {
     const result = await db.runAsync(
       `UPDATE payments
        SET type = ?, name = ?, amount_minor = ?, currency = ?, payment_date = ?, note = ?, category_id = ?,
-           payment_method_id = ?, payment_time = ?, updated_at = datetime('now')
+           payment_method_id = ?, payment_time = ?, person_id = ?, remind_on = ?, updated_at = datetime('now')
        WHERE id = ?`,
-      [...values(payment), id]
+      [...(await values(db, payment)), id]
     );
     changed = result.changes === 1;
     if (changed) await setPaymentTags(db, id, payment.tags ?? []);
@@ -132,9 +135,10 @@ export async function addPayment(db, payment) {
   let id;
   await db.withTransactionAsync(async () => {
     const result = await db.runAsync(
-      `INSERT INTO payments (type, name, amount_minor, currency, payment_date, note, category_id, payment_method_id, payment_time)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      values(payment)
+      `INSERT INTO payments (type, name, amount_minor, currency, payment_date, note, category_id, payment_method_id,
+                             payment_time, person_id, remind_on)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      await values(db, payment)
     );
     id = result.lastInsertRowId;
     await setPaymentTags(db, id, payment.tags ?? []);
@@ -142,8 +146,14 @@ export async function addPayment(db, payment) {
   return id;
 }
 
-/** A payment's fields in the order the INSERT and UPDATE above list them. */
-function values(payment) {
+/**
+ * A payment's fields in the order the INSERT and UPDATE above list them. `person` is a name
+ * ("Mom"), turned into the person's id here (adding them if new), inside the caller's
+ * transaction. Only an expense for someone has a reminder date.
+ */
+async function values(db, payment) {
+  const personId = payment.person ? await personIdFor(db, payment.person) : null;
+  const remindOn = personId && payment.type === "expense" ? (payment.remind_on ?? null) : null;
   return [
     payment.type,
     payment.name,
@@ -154,6 +164,8 @@ function values(payment) {
     payment.category_id ?? null, // no category: Uncategorised
     payment.payment_method_id ?? null, // no method
     payment.payment_time ?? null, // no time
+    personId, // nobody: your own payment
+    remindOn, // no reminder
   ];
 }
 

@@ -13,3 +13,6 @@ export async function askPermission() {
 export async function bookNotifications() {}
 
 export async function cancelNotifications() {}
+
+export const PAYBACK_CATEGORY = "payback";
+export const RECEIVED_ACTION = "received";

@@ -5,19 +5,18 @@ import { useCallback, useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import Segmented from "../components/Segmented";
 import TimeField from "../components/TimeField";
-import { dayLabel, nowTime, timeLabel, todayKey } from "../dates";
-import { listRecurring } from "../recurring/recurringDb";
+import { dayLabel, timeLabel, todayKey } from "../dates";
 import { radius, space, useColours, useStyles } from "../theme";
 import { getNotifySettings, setNotifySettings } from "./notifyDb";
-import { rebookNotifications } from "./rebook";
-import { plannedNotifications } from "./schedule";
+import { plannedFor, rebookNotifications } from "./rebook";
 import { askPermission } from "./scheduler";
 
 const SHOWN = 4; // how many upcoming notifications the card lists
 
 /**
  * Settings → Notifications: a notification on the day each repeating payment is due
- * (salary, pocket money, Netflix...), at a time you choose, with or without amounts.
+ * (salary, pocket money, Netflix...), and reminders while someone owes you money, at a time
+ * you choose, with or without amounts.
  */
 export default function NotificationsCard() {
   const db = useSQLiteContext();
@@ -30,15 +29,7 @@ export default function NotificationsCard() {
   const refresh = useCallback(async () => {
     const saved = await getNotifySettings(db);
     setSettings(saved);
-    const now = new Date();
-    setUpcoming(
-      plannedNotifications(await listRecurring(db), {
-        today: todayKey(now),
-        nowTime: nowTime(now),
-        time: saved.time,
-        hideAmounts: saved.hideAmounts,
-      })
-    );
+    setUpcoming(await plannedFor(db, saved));
   }, [db]);
 
   useFocusEffect(
@@ -72,8 +63,9 @@ export default function NotificationsCard() {
     <View style={styles.card}>
       <Text style={styles.title}>Notifications</Text>
       <Text style={styles.body}>
-        A notification on the day each repeating payment is due, like your salary, pocket money or Netflix. It works
-        without the internet: the phone books them itself.
+        A notification on the day each repeating payment is due, like your salary, pocket money or Netflix, and a
+        reminder every few days while someone owes you money. It works without the internet: the phone books them
+        itself.
       </Text>
       <Segmented
         options={[
@@ -105,13 +97,13 @@ export default function NotificationsCard() {
             />
             <View style={styles.checkText}>
               <Text style={styles.checkTitle}>Hide amounts</Text>
-              <Text style={styles.hint}>“Netflix is due today” without the ₹, for when others can see your screen.</Text>
+              <Text style={styles.hint}>“Netflix is due today” or “Mom owes you money”, without the ₹, for when others can see your screen.</Text>
             </View>
           </Pressable>
 
           <Text style={styles.label}>Coming up</Text>
           {upcoming.length === 0 ? (
-            <Text style={styles.hint}>No repeating payments are due in the next 60 days.</Text>
+            <Text style={styles.hint}>Nothing in the next 60 days.</Text>
           ) : (
             upcoming.slice(0, SHOWN).map((notification) => (
               <View key={notification.id} style={styles.upcoming}>

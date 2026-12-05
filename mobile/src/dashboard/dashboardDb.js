@@ -1,5 +1,7 @@
 // The questions the dashboard asks the database. The database adds the numbers up
 // (SUM ... GROUP BY), so a year of payments never has to be loaded into the app.
+// Payments for someone else and their paybacks (person_id set) aren't your own spending or
+// income, so every total here leaves them out.
 import { listCategories } from "../categories/categoriesDb";
 import { monthDays, monthsUpTo } from "../dates";
 import { groupByMain, percent, savingsRate } from "./numbers";
@@ -23,7 +25,7 @@ export async function monthSummary(db, month, currency) {
   const rows = await db.getAllAsync(
     `SELECT type, COALESCE(SUM(amount_minor), 0) AS total, COUNT(*) AS count
      FROM payments
-     WHERE currency = ? AND payment_date BETWEEN ? AND ?
+     WHERE currency = ? AND payment_date BETWEEN ? AND ? AND person_id IS NULL
      GROUP BY type`,
     [currency, first, last]
   );
@@ -49,7 +51,7 @@ export async function byCategory(db, month, currency, type) {
   const perCategory = await db.getAllAsync(
     `SELECT category_id, SUM(amount_minor) AS total
      FROM payments
-     WHERE currency = ? AND type = ? AND payment_date BETWEEN ? AND ?
+     WHERE currency = ? AND type = ? AND payment_date BETWEEN ? AND ? AND person_id IS NULL
      GROUP BY category_id`,
     [currency, type, first, last]
   );
@@ -68,7 +70,7 @@ export async function trend(db, month, currency, count = 6) {
   const rows = await db.getAllAsync(
     `SELECT substr(payment_date, 1, 7) AS month, type, SUM(amount_minor) AS total
      FROM payments
-     WHERE currency = ? AND payment_date BETWEEN ? AND ?
+     WHERE currency = ? AND payment_date BETWEEN ? AND ? AND person_id IS NULL
      GROUP BY month, type`,
     [currency, first, last]
   );
@@ -92,7 +94,7 @@ export async function subscriptionsTrend(db, month, currency, count = 6) {
     `SELECT substr(payment_date, 1, 7) AS month, SUM(amount_minor) AS total
      FROM payments
      WHERE currency = ? AND type = 'expense' AND recurring_payment_id IS NOT NULL
-       AND payment_date BETWEEN ? AND ?
+       AND payment_date BETWEEN ? AND ? AND person_id IS NULL
      GROUP BY month`,
     [currency, first, last]
   );
@@ -112,7 +114,7 @@ export async function byTag(db, month, currency) {
      FROM payment_tags pt
      JOIN tags t ON t.id = pt.tag_id
      JOIN payments p ON p.id = pt.payment_id
-     WHERE p.currency = ? AND p.type = 'expense' AND p.payment_date BETWEEN ? AND ?
+     WHERE p.currency = ? AND p.type = 'expense' AND p.payment_date BETWEEN ? AND ? AND p.person_id IS NULL
      GROUP BY t.name`,
     [currency, first, last]
   );
@@ -129,7 +131,7 @@ export async function byMethod(db, month, currency) {
     `SELECT COALESCE(m.name, 'Not recorded') AS name, SUM(p.amount_minor) AS total, COUNT(*) AS count
      FROM payments p
      LEFT JOIN payment_methods m ON m.id = p.payment_method_id
-     WHERE p.currency = ? AND p.type = 'expense' AND p.payment_date BETWEEN ? AND ?
+     WHERE p.currency = ? AND p.type = 'expense' AND p.payment_date BETWEEN ? AND ? AND p.person_id IS NULL
      GROUP BY m.id`,
     [currency, first, last]
   );

@@ -14,6 +14,7 @@ import MonthSwitcher from "../components/MonthSwitcher";
 import Segmented from "../components/Segmented";
 import { monthDays, monthOf, nowTime, todayKey } from "../dates";
 import { listMethods } from "../methods/methodsDb";
+import ForSomeoneField from "../owed/ForSomeoneField";
 import { currencySymbol, DEFAULT_CURRENCY, toAmountText } from "../money";
 import { checkEndDate, validateRecurring } from "../recurring/validateRecurring";
 import { cleanTagName, TAG_NAME_MAX, TAGS_PER_PAYMENT_MAX } from "../tags/tagRules";
@@ -94,6 +95,10 @@ export default function PaymentForm({
             : null,
           methodId: source.payment_method_id,
           tags: payment?.tags ?? [],
+          // Paid for someone else (or paid back by them): see ForSomeoneField.
+          forSomeone: payment?.person_id != null,
+          person: payment?.person_name ?? null,
+          remindOn: payment?.remind_on ?? null,
         }
       : {
           type: "expense",
@@ -106,6 +111,9 @@ export default function PaymentForm({
           category: null,
           methodId: null,
           tags: [],
+          forSomeone: false,
+          person: null,
+          remindOn: null,
         }
   );
   const [errors, setErrors] = useState({});
@@ -179,7 +187,8 @@ export default function PaymentForm({
     // A one-off payment's time: the one picked or, for a new payment, the time right now.
     // Repeating payments have no time: each one is added on its day.
     const time = repeating ? null : (form.time ?? (payment ? null : nowTime()));
-    const result = validatePayment({ ...form, time, tags });
+    // Repeating payments are always your own.
+    const result = validatePayment({ ...form, time, tags, forSomeone: repeating ? false : form.forSomeone });
     const schedule = repeat === "once" ? {} : validateRecurring({ frequency: repeat, startDate: form.date }, today);
     const allErrors = { ...result.errors, ...schedule.errors };
     // A recurring payment's last payment: the last day of the chosen month.
@@ -240,6 +249,21 @@ export default function PaymentForm({
           accessibilityLabel="What was it?"
         />
       </Field>
+
+      {/* Paid for someone else: only for one-off payments. Right under
+          the name, so it's on screen without scrolling. */}
+      {repeat === "once" && !recurring && (
+        <ForSomeoneField
+          type={form.type}
+          today={today}
+          value={{ forSomeone: form.forSomeone, person: form.person, remindOn: form.remindOn }}
+          error={errors.person}
+          onChange={(changes) => {
+            setForm((current) => ({ ...current, ...changes }));
+            setErrors((current) => ({ ...current, person: undefined }));
+          }}
+        />
+      )}
 
       <Field label={`Category: ${categoryLabel(form.category)}`} error={errors.category}>
         {/* Every category as a chip, like the laptop design; the list with search is a tap away. */}

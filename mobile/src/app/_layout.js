@@ -3,6 +3,7 @@ import { SQLiteProvider } from "expo-sqlite";
 import { StatusBar } from "expo-status-bar";
 import ThemeProvider, { useScheme } from "../appearance/ThemeProvider";
 import { DATABASE_NAME, initDatabase } from "../db/database";
+import NotificationTaps from "../owed/NotificationTaps";
 import CatchUpOnReturn from "../recurring/CatchUpOnReturn";
 import { useColours } from "../theme";
 
@@ -11,6 +12,7 @@ import { useColours } from "../theme";
 //   payments owe (initDatabase) before any screen appears.
 // - ThemeProvider picks light or dark (your choice, or the phone's) for every screen.
 // - CatchUpOnReturn does that catch-up again whenever you come back to the app.
+// - NotificationTaps records a payback when you press "Received the money" on a reminder.
 // - The Stack holds screens like a pile of cards: the tabs at the bottom, and screens such
 //   as "change a payment" slid in on top, with a back arrow to return.
 
@@ -33,6 +35,7 @@ function Screens() {
   return (
     <>
       <StatusBar style={scheme === "dark" ? "light" : "dark"} />
+      <NotificationTaps />
       <Stack
         screenOptions={{
           headerStyle: { backgroundColor: colours.surface },
@@ -51,6 +54,8 @@ function Screens() {
         <Stack.Screen name="import" options={{ title: "Import bank statement", headerBackTitle: "Back" }} />
         <Stack.Screen name="rules" options={{ title: "Sorting rules", headerBackTitle: "Back" }} />
         <Stack.Screen name="rule/[id]" options={{ title: "Sorting rule", headerBackTitle: "Back" }} />
+        <Stack.Screen name="people" options={{ title: "People", headerBackTitle: "Back" }} />
+        <Stack.Screen name="your-money" options={{ title: "Your money", headerBackTitle: "Back" }} />
       </Stack>
     </>
   );

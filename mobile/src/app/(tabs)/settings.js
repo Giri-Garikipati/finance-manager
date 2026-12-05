@@ -75,6 +75,12 @@ export default function SettingsScreen() {
           hint="Rename or delete the tags on your payments"
           onPress={() => router.push("/tags")}
         />
+        <ListLink
+          icon="people-outline"
+          title="People"
+          hint="The people you pay for, who pay you back"
+          onPress={() => router.push("/people")}
+        />
       </View>
 
       <View style={[styles.card, styles.about]}>
