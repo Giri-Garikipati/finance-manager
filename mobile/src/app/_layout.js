@@ -56,6 +56,8 @@ function Screens() {
         <Stack.Screen name="rule/[id]" options={{ title: "Sorting rule", headerBackTitle: "Back" }} />
         <Stack.Screen name="people" options={{ title: "People", headerBackTitle: "Back" }} />
         <Stack.Screen name="your-money" options={{ title: "Your money", headerBackTitle: "Back" }} />
+        <Stack.Screen name="owed" options={{ title: "Owed to you", headerBackTitle: "Back" }} />
+        <Stack.Screen name="charts" options={{ title: "More charts", headerBackTitle: "Back" }} />
       </Stack>
     </>
   );

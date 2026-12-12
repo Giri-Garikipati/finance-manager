@@ -4,7 +4,7 @@
 // `db` is the open database: expo-sqlite's on the phone, an in-memory one in tests.
 // The "?" marks are filled in by SQLite with the values in the list, which keeps
 // typed text from ever being treated as SQL.
-import { monthDays } from "../dates";
+import { monthDays, monthOf } from "../dates";
 import { personIdFor } from "../people/peopleDb";
 import { setPaymentTags } from "../tags/tagsDb";
 
@@ -173,6 +173,15 @@ async function values(db, payment) {
 export async function countPayments(db) {
   const row = await db.getFirstAsync("SELECT COUNT(*) AS count FROM payments");
   return row.count;
+}
+
+/**
+ * The months of the first and the last payment, like { first: "2026-06", last: "2026-12" },
+ * or null when there are none. The month pickers use it so you can't land on empty years.
+ */
+export async function paymentMonthRange(db) {
+  const row = await db.getFirstAsync("SELECT MIN(payment_date) AS first, MAX(payment_date) AS last FROM payments");
+  return row.first ? { first: monthOf(row.first), last: monthOf(row.last) } : null;
 }
 
 /** Deletes every payment. Only the preview's test-data button uses this. */

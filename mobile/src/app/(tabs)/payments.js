@@ -8,14 +8,14 @@ import CategoryPicker from "../../categories/CategoryPicker";
 import { categoryLabel } from "../../categories/tree";
 import FilterChip from "../../components/FilterChip";
 import ListPicker from "../../components/ListPicker";
-import MonthSwitcher from "../../components/MonthSwitcher";
+import MonthPicker from "../../components/MonthPicker";
 import { dayLabel, monthLabel, monthOf, todayKey } from "../../dates";
 import { listMethods } from "../../methods/methodsDb";
 import { DEFAULT_CURRENCY, formatMoney } from "../../money";
 import { owedPaymentIds } from "../../owed/owedDb";
 import { groupByDay, totals } from "../../payments/history";
 import PaymentRow from "../../payments/PaymentRow";
-import { listPayments, NO_METHOD, NO_TAGS, UNCATEGORISED } from "../../payments/paymentsDb";
+import { listPayments, NO_METHOD, NO_TAGS, paymentMonthRange, UNCATEGORISED } from "../../payments/paymentsDb";
 import { listTags } from "../../tags/tagsDb";
 import { radius, space, useColours, useStyles } from "../../theme";
 
@@ -30,6 +30,7 @@ export default function PaymentsScreen() {
   const thisMonth = monthOf(today);
   const [month, setMonth] = useState(thisMonth);
   const [owedIds, setOwedIds] = useState(new Set()); // payments for someone not paid back yet
+  const [range, setRange] = useState(null); // the months of the first and last payment
   const [search, setSearch] = useState("");
   // null for all categories, or { id, label }; id is UNCATEGORISED for payments without one.
   const [category, setCategory] = useState(null);
@@ -72,10 +73,12 @@ export default function PaymentsScreen() {
           tagId: tag ? tag.id : null,
         }),
         owedPaymentIds(db), // payments for someone that aren't paid back yet
-      ]).then(([rows, owed]) => {
+        paymentMonthRange(db), // which months the month picker offers
+      ]).then(([rows, owed, months]) => {
         if (current) {
           setPayments(rows);
           setOwedIds(owed);
+          setRange(months);
         }
       });
       return () => {
@@ -121,7 +124,13 @@ export default function PaymentsScreen() {
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      <MonthSwitcher month={month} thisMonth={thisMonth} onChange={setMonth} />
+      <MonthPicker
+        month={month}
+        thisMonth={thisMonth}
+        min={range && range.first < thisMonth ? range.first : thisMonth}
+        max={range && range.last > thisMonth ? range.last : thisMonth}
+        onChange={setMonth}
+      />
 
       <View style={styles.card}>
         {monthTotals.map((total) => (

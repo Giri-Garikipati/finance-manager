@@ -15,7 +15,7 @@ An offline personal finance app for Android: record every payment the moment it 
 
 | Part | What it is | Status |
 |---|---|---|
-| `mobile/` | Phone app: React Native with Expo, data in SQLite on the phone, no internet | **Version 1.0.1, in daily use on my phone.** 650 tests. Steps 1–8 of 11 done |
+| `mobile/` | Phone app: React Native with Expo, data in SQLite on the phone, no internet | **Version 1.0.1, in daily use on my phone.** 662 tests. Steps 1–8 of 11 done |
 | `backend/` | Python API: FastAPI, SQLAlchemy, Alembic | Finished, 196 tests |
 | `frontend/` | React web dashboard: Vite, React Router, Recharts | Login and dashboard finished, 15 tests |
 
@@ -36,12 +36,14 @@ A newer version installs over the old one and keeps all its data, because every 
 - **Categories:** 17 categories and 93 sub-categories to start with (Food & dining › Street food, Subscriptions › Video streaming, Moving to Germany › Visa fees...). Categories, payment methods and tags can all be added, renamed or deleted.
 - **Repeating payments and subscriptions** (weekly, monthly, yearly): added when they come due, with pause, resume and cancel, and monthly and yearly totals. **Notifications** on the day each one is due ("Netflix: ₹199 today", "Salary: +₹15,000 today"), with the amounts optionally hidden.
 - **Paid for someone else:** groceries or medicines bought for Mom, who pays you back later. They aren't counted as your spending, Home shows who owes you what, and a reminder comes every 3 days with a **Received the money** button that records the payback (all of it or part).
-- **Home dashboard:**
-  - **Your money:** all the money you have now, with each month's leftover carried into the next. You type what you have once; **Correct it** fixes any drift later, shown as "Unrecorded". Month by month: start + in − out = left.
-  - **Safe to spend today:** what's left of the month (from a monthly budget you set, or your income, optionally plus last month's leftover), split over the days left, with a coloured bar and the sum behind it.
-  - Money in, out and saved, with the savings rate.
+- **Home dashboard**, kept short so it reads at a glance:
+  - **Safe to spend today:** what's left of the month (from a monthly budget you set, or your income, optionally plus last month's leftover), split over the days left. **How it's worked out** shows a coloured bar and the sum behind it.
+  - Money in, out and saved, with the share of income kept.
+  - One line each for **Your money**, **Owed to you** and **Subscriptions**; tap one for its own screen.
+    - **Your money:** all the money you have now, with each month's leftover carried into the next. You type what you have once; **Correct it** fixes any drift later, shown as "Unrecorded". Month by month: start + in − out = left.
   - Spending by category (open a category to see its sub-categories).
-  - The last six months, subscriptions per month, and spending by tag and payment method.
+  - **More charts:** the last six months, subscriptions per month, and spending by tag and payment method.
+- **Picking a month or a date:** tap the month to pick from the 12 months of a year (only months with payments, never an empty future), and tap a payment's date for a calendar with Today and Yesterday.
 - **Bank statement import (CSV)**, made for Indian bank statements:
   - It reads dates like `29/11/26` or `29-Nov-2026`, amounts like `1,24,950.50`, and money out as a Withdrawal column, a minus sign or Dr/Cr.
   - It remembers which column is which.
@@ -180,7 +182,7 @@ cd frontend && npm test
 10. [ ] Savings goals
 11. [ ] Rule-based tips ("Food delivery is up 38% vs last month")
 
-Added along the way: Safe to spend today (with an optional monthly budget), payment times, dark mode, notifications for repeating payments, payments for someone else (with payback reminders), and Your money (carried over from month to month).
+Added along the way: Safe to spend today (with an optional monthly budget), payment times, dark mode, notifications for repeating payments, payments for someone else (with payback reminders), Your money (carried over from month to month), and a calmer Home with a month picker and a calendar for dates.
 
 Later: a Germany module for tracking tax-deductible costs and receipts during the year.
 

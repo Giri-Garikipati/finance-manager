@@ -23,7 +23,7 @@ export default function SettingsScreen() {
   const scroller = useRef(null);
   const { backup, at } = useLocalSearchParams();
 
-  // Home's "Back up now" sends ?backup=now: scroll up to the Backup card, which opens its
+  // Home's "Back up" sends ?backup=now: scroll up to the Backup card, which opens its
   // password form (see BackupCard). `at` is new each time, so this runs on every tap.
   useEffect(() => {
     if (backup === "now") scroller.current?.scrollTo({ y: 0, animated: true });

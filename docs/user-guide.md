@@ -39,11 +39,11 @@ every line of that code here.
      "Pocket money"), choose **Repeats: Monthly**, and **Save**.
    - Do the same for regular bills and subscriptions (rent, phone plan, Netflix), as **Expense**.
    - The app adds them by itself each time they come due.
-2. **Decide what "Safe to spend today" starts from.** On **Home**, tap **Change** at the bottom
-   of the Safe to spend card. Choose **My income** (the money you received this month), or
+2. **Decide what "Safe to spend today" starts from.** On **Home**, tap **How it's worked out** on
+   the Safe to spend card, then **Change** at the bottom. Choose **My income** (the money you received this month), or
    **A budget I set** and type an amount, like 12000.
-3. **Tell the app how much money you have.** On **Home**, the **Your money** card: tap **Set it**
-   and type what you have right now (bank accounts + cash + wallets). From then on it keeps a
+3. **Tell the app how much money you have.** On **Home**, tap the **Your money** line, then
+   **Set what I have**, and type what you have right now (bank accounts + cash + wallets). From then on it keeps a
    running total, with each month's leftover carried into the next.
 4. **Turn on reminders.** **Settings → Notifications → On**, then tap **Allow** when Android asks.
    You'll get a notification on the day each repeating payment is due, and reminders while
@@ -54,21 +54,24 @@ every line of that code here.
 ## 3. Every day
 
 - **Add a payment as it happens.** **Add** → amount → what it was → tap a category →
-  **Save expense**. The time is filled in for you ("Now"), and you can change it.
+  **Save expense**. The date and time are filled in for you (today, "Now"). To change the date,
+  tap it: a calendar opens, with **Today** and **Yesterday** on top.
 - **Paid for someone else?** (Groceries for Mom, a ticket for a friend.) Tick **Paid for someone
   else** under the name, tap who it was for (or type a new name) and when to remind you. It
   isn't counted as your spending, so Safe to spend stays the same.
-  - When they pay you back: tap **Received the money** on the reminder, or **Mom paid me back**
-    under **Owed to you** on Home (change the amount if it's only part). The payback is added to
+  - When they pay you back: tap **Received the money** on the reminder, or tap **Owed to you** on
+    Home, then **Mom paid me back** (change the amount if it's only part). The payback is added to
     your payments by itself.
 - **Check Home.**
-  - **Your money** shows all the money you have. If it doesn't match your bank and wallet, tap
-    **Correct it** and type what you really have. **Month by month** shows each month's start,
-    money in and out, and what was left.
   - **Safe to spend today** shows how much you can spend today and still last the month. Tap
     **How it's worked out** to see the sum.
-  - Below it: what came in and went out this month, where your money went (tap a category for
-    more detail), and the last six months.
+  - Below it: what came in, went out and was saved this month.
+  - **Your money** shows all the money you have. Tap it to see each month's start, money in and
+    out, and what was left. If it doesn't match your bank and wallet, tap **Correct it** there and
+    type what you really have.
+  - Then where your money went (tap a category for more detail), and **More charts** for the
+    last six months, tags and payment methods.
+  - To look at another month, tap the month at the top right and pick one.
 - **Find a payment.** The **Payments** tab has search and filters (category, payment method,
   tag). Tap a payment to change or delete it.
 - **See your subscriptions.** The **Subscriptions** tab shows what they cost per month and per

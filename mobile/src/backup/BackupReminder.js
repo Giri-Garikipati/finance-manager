@@ -1,25 +1,21 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text } from "react-native";
 import Animated, { FadeInDown, FadeOut } from "react-native-reanimated";
-import Button from "../components/Button";
 import { radius, space, useColours, useStyles } from "../theme";
 
 /**
- * The banner at the top of Home when a backup is due.
+ * The one-line banner at the top of Home when a backup is due:
+ *   ☁ No backup yet                    [Back up]  ✕
  * reminder: from reminderFor ({ kind: "never" } or { kind: "old", days }).
- * onBackUp: "Back up now"; onNotNow: hide it until tomorrow.
+ * onBackUp: "Back up"; onNotNow (the ✕): hide it until tomorrow.
  */
 export default function BackupReminder({ reminder, onBackUp, onNotNow }) {
   const colours = useColours();
   const styles = useStyles(makeStyles);
   const title =
     reminder.kind === "never"
-      ? "You haven’t made a backup yet"
-      : `Your last backup was ${reminder.days} ${reminder.days === 1 ? "day" : "days"} ago`;
-  const body =
-    reminder.kind === "never"
-      ? "Your payments live only on this phone. A backup file keeps a copy safe if the phone is lost."
-      : "Payments you’ve added since then aren’t in any backup yet.";
+      ? "No backup yet"
+      : `Last backup ${reminder.days} ${reminder.days === 1 ? "day" : "days"} ago`;
 
   return (
     <Animated.View
@@ -28,33 +24,38 @@ export default function BackupReminder({ reminder, onBackUp, onNotNow }) {
       style={styles.banner}
       accessibilityRole="alert"
     >
-      <View style={styles.top}>
-        <Ionicons name="cloud-offline-outline" size={22} color={colours.bad} />
-        <View style={styles.text}>
-          <Text style={styles.title}>{title}</Text>
-          <Text style={styles.body}>{body}</Text>
-        </View>
-      </View>
-      <View style={styles.row}>
-        <Button label="Back up now" onPress={onBackUp} />
-        <Button label="Not now" outline onPress={onNotNow} />
-      </View>
+      <Ionicons name="cloud-offline-outline" size={20} color={colours.bad} />
+      <Text style={styles.title}>{title}</Text>
+      <Pressable
+        onPress={onBackUp}
+        style={({ pressed }) => [styles.button, pressed && styles.pressed]}
+        accessibilityRole="button"
+      >
+        <Text style={styles.buttonText}>Back up</Text>
+      </Pressable>
+      <Pressable onPress={onNotNow} style={styles.close} accessibilityRole="button" accessibilityLabel="Not now" hitSlop={8}>
+        <Ionicons name="close" size={20} color={colours.muted} />
+      </Pressable>
     </Animated.View>
   );
 }
 
 const makeStyles = (colours) => StyleSheet.create({
   banner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.sm,
     backgroundColor: colours.warnSoft, // a pale version of the warning colour
     borderRadius: radius,
     borderWidth: 1,
     borderColor: colours.warnLine,
-    padding: space.lg,
-    gap: space.md,
+    paddingVertical: space.sm,
+    paddingLeft: space.md,
+    paddingRight: space.sm,
   },
-  top: { flexDirection: "row", gap: space.md },
-  text: { flex: 1, minWidth: 0, gap: space.xs },
-  title: { fontSize: 16, fontWeight: "700", color: colours.ink },
-  body: { fontSize: 14, lineHeight: 20, color: colours.muted },
-  row: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
+  title: { flex: 1, minWidth: 0, fontSize: 15, fontWeight: "600", color: colours.ink },
+  button: { backgroundColor: colours.accent, borderRadius: 999, paddingVertical: space.xs + 2, paddingHorizontal: space.md },
+  pressed: { opacity: 0.8 },
+  buttonText: { fontSize: 14, fontWeight: "700", color: colours.onAccent },
+  close: { padding: space.xs },
 });

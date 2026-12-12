@@ -67,7 +67,7 @@ export const darkColours = {
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24 };
 
-export const radius = 12;
+export const radius = 16;
 
 // The palette in use right now. ThemeProvider fills it in; light until then.
 export const ThemeContext = createContext({ colours: lightColours, scheme: "light" });

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import Button from "../components/Button";
+import CountUp from "../components/CountUp";
 import Segmented from "../components/Segmented";
 import { dayLabel, monthDays, monthOf } from "../dates";
 import { formatMoney, toAmountText } from "../money";
@@ -20,8 +21,8 @@ const PIECES = [
 
 /**
  * "Safe to spend today": how much you can spend today, how much of it is left, and (tap
- * "How it's worked out") the sum behind it, as a coloured bar and four short lines.
- * "Start from" picks where the month's money comes from: money coming in, or a budget.
+ * "How it's worked out") the sum behind it, as a coloured bar and four short lines, and
+ * "Start from", which picks where the month's money comes from: money coming in, or a budget.
  *
  * inputs: from allowanceInputs (allowanceDb.js)
  * onSaveStart({ budget, keepAside }): saves the budget (null for none) and keep-aside amount
@@ -41,7 +42,7 @@ export default function AllowanceCard({ inputs, currency, today, onSaveStart }) 
   return (
     <View style={styles.card}>
       <Text style={styles.label}>Safe to spend today</Text>
-      <Text style={styles.big}>{money(perDay)}</Text>
+      <CountUp value={perDay} format={money} style={styles.big} />
       {left <= 0 && (
         <Text style={[styles.body, styles.bad]}>
           Nothing is left for the rest of this month{left < 0 ? `: you’re ${money(-left)} over.` : "."}
@@ -68,7 +69,7 @@ export default function AllowanceCard({ inputs, currency, today, onSaveStart }) 
 
       {showHow && <HowItsWorkedOut inputs={inputs} today={today} money={money} />}
 
-      {editing ? (
+      {showHow && editing && (
         <StartEditor
           inputs={inputs}
           money={money}
@@ -78,7 +79,8 @@ export default function AllowanceCard({ inputs, currency, today, onSaveStart }) 
             setEditing(false);
           }}
         />
-      ) : (
+      )}
+      {showHow && !editing && (
         <Pressable style={styles.start} onPress={() => setEditing(true)} accessibilityRole="button">
           <Ionicons name="options-outline" size={16} color={colours.muted} />
           <Text style={styles.startText}>{startText(inputs, money)}</Text>

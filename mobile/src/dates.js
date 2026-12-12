@@ -5,6 +5,7 @@
 // Months are written like "2026-11".
 
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const FULL_DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const FULL_MONTH_NAMES = [
   "January", "February", "March", "April", "May", "June",
@@ -63,6 +64,13 @@ export function shortDateLabel(key, today) {
   return `${day} ${MONTH_NAMES[month - 1]}${year === Number(today.slice(0, 4)) ? "" : ` ${year}`}`;
 }
 
+/** A date written out in full, for Home's greeting: "2026-12-13" -> "Sunday, 13 December". */
+export function longDateLabel(key) {
+  const [year, month, day] = key.split("-").map(Number);
+  const weekday = FULL_DAY_NAMES[new Date(year, month - 1, day, 12).getDay()];
+  return `${weekday}, ${day} ${FULL_MONTH_NAMES[month - 1]}`;
+}
+
 /** The month a date is in: "2026-11-27" -> "2026-11". */
 export function monthOf(key) {
   return key.slice(0, 7);
@@ -88,6 +96,37 @@ export function monthsUpTo(month, count) {
   const months = [];
   for (let back = count - 1; back >= 0; back--) months.push(addMonths(month, -back));
   return months;
+}
+
+/** The 12 months of a year: 2026 -> ["2026-01", "2026-02", …, "2026-12"]. */
+export function monthsOfYear(year) {
+  return MONTH_NAMES.map((name, index) => `${year}-${twoDigits(index + 1)}`);
+}
+
+/** Whether a month can be picked: not before `min` and not after `max` (either can be left out). */
+export function monthInRange(month, min, max) {
+  return (!min || month >= min) && (!max || month <= max);
+}
+
+// The calendar's column headings, Sunday first (like most phone calendars in India).
+export const CALENDAR_DAYS = DAY_NAMES.map((name) => name.slice(0, 2)); // "Su", "Mo", …
+
+/**
+ * A month as calendar rows of 7 days, Sunday first. The empty places before the 1st and
+ * after the last day are null, so each day sits under its weekday. December 2026 starts on
+ * a Tuesday: [[null, null, "2026-12-01", "2026-12-02", …], …, ["2026-12-27", …, "2026-12-31", null, null]].
+ */
+export function calendarWeeks(month) {
+  const [year, monthNumber] = month.split("-").map(Number);
+  const firstWeekday = new Date(year, monthNumber - 1, 1, 12).getDay(); // 0 = Sunday
+  const dayCount = Number(monthDays(month).last.slice(8));
+  const places = Array(firstWeekday).fill(null);
+  for (let day = 1; day <= dayCount; day++) places.push(`${month}-${twoDigits(day)}`);
+  while (places.length % 7 !== 0) places.push(null);
+
+  const weeks = [];
+  for (let start = 0; start < places.length; start += 7) weeks.push(places.slice(start, start + 7));
+  return weeks;
 }
 
 /** "2026-11" -> "Nov". */

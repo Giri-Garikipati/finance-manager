@@ -27,7 +27,8 @@ export default function TabsLayout() {
         sceneStyle: { backgroundColor: colours.ground },
       }}
     >
-      <Tabs.Screen name="index" options={{ title: "Home", tabBarIcon: icon("home-outline") }} />
+      {/* Home has no title bar: its greeting takes that place. */}
+      <Tabs.Screen name="index" options={{ title: "Home", headerShown: false, tabBarIcon: icon("home-outline") }} />
       <Tabs.Screen name="payments" options={{ title: "Payments", tabBarIcon: icon("list-outline") }} />
       <Tabs.Screen name="add" options={{ title: "Add", tabBarIcon: icon("add-circle-outline") }} />
       <Tabs.Screen name="subscriptions" options={{ title: "Subscriptions", tabBarIcon: icon("repeat-outline") }} />

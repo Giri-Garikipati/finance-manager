@@ -1,4 +1,39 @@
-import { addDays, addMonths, dateTimeLabel, dayLabel, daysBetween, isRealTime, nowTime, timeLabel, isRealDate, monthDays, monthLabel, monthOf, todayKey } from "./dates";
+import { addDays, addMonths, calendarWeeks, dateTimeLabel, dayLabel, daysBetween, isRealTime, longDateLabel, nowTime, timeLabel, isRealDate, monthDays, monthInRange, monthLabel, monthOf, monthsOfYear, todayKey } from "./dates";
+
+test("Home's greeting writes today out in full", () => {
+  expect(longDateLabel("2026-12-13")).toBe("Sunday, 13 December");
+  expect(longDateLabel("2027-01-01")).toBe("Friday, 1 January");
+});
+
+// --- The month and date pickers ---
+
+test("a year has its 12 months, in order", () => {
+  const months = monthsOfYear(2026);
+  expect(months).toHaveLength(12);
+  expect([months[0], months[11]]).toEqual(["2026-01", "2026-12"]);
+});
+
+test("months before the first or after the last allowed month can't be picked", () => {
+  expect(monthInRange("2026-12", "2026-06", "2026-12")).toBe(true);
+  expect(monthInRange("2026-05", "2026-06", "2026-12")).toBe(false);
+  expect(monthInRange("2027-01", "2026-06", "2026-12")).toBe(false); // the future
+  expect(monthInRange("2030-01", null, null)).toBe(true); // no limits
+});
+
+test("the calendar puts each day under its weekday, Sunday first", () => {
+  const weeks = calendarWeeks("2026-12"); // 1 Dec 2026 is a Tuesday
+  expect(weeks[0]).toEqual([null, null, "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05"]);
+  expect(weeks[2][0]).toBe("2026-12-13"); // a Sunday
+  expect(weeks[weeks.length - 1]).toEqual(["2026-12-27", "2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", null, null]);
+  expect(weeks.every((week) => week.length === 7)).toBe(true);
+});
+
+test("the calendar knows short months and leap years", () => {
+  const days = (month) => calendarWeeks(month).flat().filter(Boolean);
+  expect(days("2026-02")).toHaveLength(28);
+  expect(days("2028-02")).toHaveLength(29);
+  expect(calendarWeeks("2026-02")).toHaveLength(4); // 1 Feb 2026 is a Sunday: exactly 4 rows
+});
 
 test("today is the phone's own calendar day, written year-month-day", () => {
   expect(todayKey(new Date(2026, 10, 9, 23, 30))).toBe("2026-11-09"); // months count from 0

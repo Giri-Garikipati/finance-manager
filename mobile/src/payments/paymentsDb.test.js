@@ -9,6 +9,7 @@ import {
   getPayment,
   listPayments,
   NO_METHOD,
+  paymentMonthRange,
   NO_TAGS,
   UNCATEGORISED,
   updatePayment,
@@ -78,6 +79,17 @@ test("deleting all payments empties the table", async () => {
   await deleteAllPayments(db);
 
   expect(await countPayments(db)).toBe(0);
+});
+
+test("the month pickers know the months of the first and last payment", async () => {
+  const db = await newDatabase();
+  expect(await paymentMonthRange(db)).toBeNull(); // nothing saved yet
+
+  await addPayment(db, { ...swiggy, payment_date: "2026-06-15" });
+  await addPayment(db, { ...swiggy, payment_date: "2027-01-02" }); // added ahead of time
+  await addPayment(db, swiggy);
+
+  expect(await paymentMonthRange(db)).toEqual({ first: "2026-06", last: "2027-01" });
 });
 
 // --- The preview's sample data ---

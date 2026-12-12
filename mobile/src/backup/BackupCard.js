@@ -18,7 +18,7 @@ import RestoreSteps from "./RestoreSteps";
 /**
  * The Backup card in Settings: make a password-locked backup file, or restore from one.
  * onRestored() tells the Settings screen that everything was replaced.
- * Home's "Back up now" opens Settings with ?backup=now, which opens the password form here.
+ * Home's "Back up" opens Settings with ?backup=now, which opens the password form here.
  */
 export default function BackupCard({ onRestored }) {
   const colours = useColours();
@@ -47,7 +47,7 @@ export default function BackupCard({ onRestored }) {
     }, [refresh])
   );
 
-  // Sent here by Home's "Back up now": open the password form. `at` is new each time.
+  // Sent here by Home's "Back up": open the password form. `at` is new each time.
   useEffect(() => {
     if (params.backup === "now") startBackup();
   }, [params.backup, params.at]);

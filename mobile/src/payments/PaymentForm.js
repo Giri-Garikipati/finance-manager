@@ -8,9 +8,9 @@ import CategoryChips from "../categories/CategoryChips";
 import CategoryPicker from "../categories/CategoryPicker";
 import { categoryLabel } from "../categories/tree";
 import ChoiceChips from "../components/ChoiceChips";
-import DateStepper from "../components/DateStepper";
+import DatePicker from "../components/DatePicker";
+import MonthPicker from "../components/MonthPicker";
 import TimeField from "../components/TimeField";
-import MonthSwitcher from "../components/MonthSwitcher";
 import Segmented from "../components/Segmented";
 import { monthDays, monthOf, nowTime, todayKey } from "../dates";
 import { listMethods } from "../methods/methodsDb";
@@ -370,24 +370,22 @@ export default function PaymentForm({
           {endMonth && (
             <>
               <Text style={styles.label}>Last payment in</Text>
-              <View style={styles.box}>
-                <MonthSwitcher
-                  month={endMonth}
-                  thisMonth={monthOf(today)}
-                  onChange={(month) => {
-                    setEndMonth(month);
-                    setErrors((current) => ({ ...current, endDate: undefined }));
-                  }}
-                />
-              </View>
+              <MonthPicker
+                month={endMonth}
+                thisMonth={monthOf(today)}
+                onChange={(month) => {
+                  setEndMonth(month);
+                  setErrors((current) => ({ ...current, endDate: undefined }));
+                }}
+              />
             </>
           )}
         </Field>
       ) : (
         <Field label={repeat === "once" ? "Date and time" : "First payment on"} error={errors.date ?? errors.time}>
           <View style={styles.dateRow}>
-            <View style={styles.dateStepper}>
-              <DateStepper value={form.date} today={today} onChange={(date) => update("date", date)} />
+            <View style={styles.datePicker}>
+              <DatePicker value={form.date} today={today} onChange={(date) => update("date", date)} />
             </View>
             {repeat === "once" && <TimeField value={form.time} now={!payment} onChange={(time) => update("time", time)} />}
           </View>
@@ -460,5 +458,5 @@ const makeStyles = (colours) => StyleSheet.create({
   pressed: { opacity: 0.8 },
   buttonText: { color: colours.onAccent, fontSize: 17, fontWeight: "700" },
   dateRow: { flexDirection: "row", gap: space.sm },
-  dateStepper: { flex: 1, minWidth: 0 },
+  datePicker: { flex: 1, minWidth: 0 },
 });

@@ -9,8 +9,8 @@ import { radius, space, useColours, useStyles } from "../theme";
 import { checkPayback } from "./owed";
 
 /**
- * Home's "Owed to you": who owes you what, payment by payment, with a "paid me back" button
- * for each person. The button asks how much (all of it, already filled in), then records it.
+ * Who owes you what, payment by payment, with a "paid me back" button for each person
+ * (on the Owed to you screen, opened from Home). The button asks how much (all of it, already filled in), then records it.
  *
  * groups:     from listOwed, in this card's currency
  * onReceived: called with (group, amount in paise); saves the payback
@@ -19,7 +19,6 @@ export default function OwedCard({ groups, today, onReceived }) {
   const styles = useStyles(makeStyles);
   return (
     <Animated.View style={styles.card} entering={FadeIn} exiting={FadeOut} layout={LinearTransition}>
-      <Text style={styles.title}>Owed to you</Text>
       {groups.map((group) => (
         <Person key={`${group.personId}/${group.currency}`} group={group} today={today} onReceived={onReceived} />
       ))}
@@ -117,7 +116,6 @@ const makeStyles = (colours) => StyleSheet.create({
     padding: space.lg,
     gap: space.md,
   },
-  title: { fontSize: 17, fontWeight: "700", color: colours.ink },
   person: { gap: space.sm, paddingTop: space.sm, borderTopWidth: 1, borderTopColor: colours.line },
   row: { flexDirection: "row", alignItems: "center", gap: space.sm },
   name: { flex: 1, fontSize: 16, fontWeight: "600", color: colours.ink },
